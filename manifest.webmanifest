@@ -1,0 +1,13 @@
+{
+  "name": "Chart",
+  "short_name": "Chart",
+  "description": "Chart: a recording studio in the browser.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#1c1c20",
+  "theme_color": "#1c1c20",
+  "icons": [
+    { "src": "chart-icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}
