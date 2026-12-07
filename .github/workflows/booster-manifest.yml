@@ -1,0 +1,55 @@
+# Falcon 9 booster manifest.
+# Hourly: if the Wikipedia revision id is unchanged, exit without a data commit.
+# Row changes are written to pending JSON only. Accepted JSON changes only on
+# the accept gate (workflow_dispatch input gate=accept, or node scripts/accept.mjs).
+# No secrets are used. MediaWiki is queried anonymously with a descriptive User-Agent.
+name: Booster manifest
+
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+    inputs:
+      gate:
+        description: Hourly check, or accept pending into the live file
+        required: true
+        default: hourly
+        type: choice
+        options:
+          - hourly
+          - accept
+
+permissions:
+  contents: write
+
+jobs:
+  boosters:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Hourly Wikipedia check
+        if: github.event_name == 'schedule' || github.event.inputs.gate == 'hourly'
+        run: node scripts/hourly.mjs
+
+      - name: Accept pending manifest
+        if: github.event.inputs.gate == 'accept'
+        run: node scripts/accept.mjs
+
+      - name: Commit data updates
+        run: |
+          git add mission-control/data
+          if git diff --cached --quiet; then
+            echo "No data commit."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Update Falcon 9 booster manifest data"
+          git push
