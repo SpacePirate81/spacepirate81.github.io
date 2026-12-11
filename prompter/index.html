@@ -1,0 +1,932 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prompter — Launch Dawn</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#1B2350; --ink2:#3C4570; --ink3:#4A5380;
+    --sky:#EEF0FA; --gold:#E0A100; --goldtext:#8A5A00; --red:#B83A2A;
+    --chip:#E4E7F6; --glass:rgba(255,255,255,.78);
+    --size:56px; --guide:230px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;overflow:hidden;background:var(--sky);color:var(--ink);
+    font-family:'Lexend','Segoe UI',Arial,sans-serif;-webkit-font-smoothing:antialiased}
+  button,select,input,textarea{font-family:inherit}
+  #wash{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
+
+  /* ---------- reading stage ---------- */
+  #stage{position:fixed;inset:0;overflow-y:scroll;scrollbar-width:none;z-index:2}
+  #stage::-webkit-scrollbar{display:none}
+  #script{width:min(1100px,78vw);margin:0 auto;padding-top:calc(var(--guide) + var(--size));padding-bottom:85vh;
+    font-size:var(--size);line-height:1.3;font-weight:700}
+  #script.mirror{transform:scaleX(-1)}
+  .ln{margin:0;opacity:.42;transition:opacity .28s ease}
+  .ln.past{opacity:.22}
+  .ln.now{opacity:1}
+  .ln em{font-style:italic;color:var(--goldtext)}
+  .cue{margin:.35em 0 .3em;font-size:max(15px,calc(var(--size)*.34));font-weight:400;color:var(--ink3);opacity:.9}
+  .gap{height:.55em}
+  .title{font-size:max(16px,calc(var(--size)*.38));letter-spacing:.18em;color:var(--goldtext);margin-bottom:.6em}
+
+  #rule{position:fixed;left:50%;transform:translateX(-50%);top:calc(var(--guide) - var(--size) * .35);
+    width:min(1180px,84vw);height:calc(var(--size) * 1.9);border-radius:18px;
+    background:rgba(255,231,160,.42);box-shadow:inset 6px 0 0 var(--gold);z-index:1;pointer-events:none}
+
+  /* ---------- top chrome ---------- */
+  #brand{position:fixed;left:40px;top:26px;z-index:3;display:flex;flex-direction:column;gap:3px;transition:opacity .4s}
+  #brand b{font-size:13px;letter-spacing:.2em;color:var(--goldtext)}
+  #brand span{font-size:15px;color:var(--ink2);max-width:28vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #clock{position:fixed;right:40px;top:30px;z-index:3;font-size:15px;color:var(--ink2);font-variant-numeric:tabular-nums}
+
+  #cam{position:fixed;left:50%;top:16px;transform:translateX(-50%);z-index:4;width:256px;height:144px;
+    border-radius:22px;overflow:hidden;background:#6C7BA6;border:3px solid #fff;
+    box-shadow:0 8px 24px rgba(27,35,80,.22);transition:width .3s,height .3s;cursor:pointer}
+  #cam.big{width:min(760px,70vw);height:calc(min(760px,70vw)*.5625)}
+  #cam.tall{width:126px;height:224px}
+  #cam.tall.big{width:calc(min(70vh,760px)*.5625);height:min(70vh,760px)}
+  #cam.hidden{display:none}
+  #cam video{width:100%;height:100%;object-fit:cover;display:block}
+  #cam video.mirror{transform:scaleX(-1)}
+  #camMsg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;
+    padding:12px;color:#fff;font-size:13px;line-height:1.35}
+  #rec{position:absolute;top:9px;left:11px;display:none;align-items:center;gap:6px;padding:3px 9px;border-radius:999px;
+    background:rgba(255,255,255,.93);color:#A52A1A;font-size:12px;font-weight:700;font-variant-numeric:tabular-nums}
+  #rec i{width:8px;height:8px;border-radius:50%;background:#C0392B;display:block;animation:blink 1.2s infinite}
+  @keyframes blink{50%{opacity:.25}}
+  body.recording #rec{display:flex}
+  body.recording #cam{border-color:#E86A5C}
+
+  /* ---------- dock ---------- */
+  #dock{position:fixed;left:40px;right:40px;bottom:26px;z-index:5;display:flex;align-items:center;justify-content:space-between;
+    gap:12px;flex-wrap:wrap;transition:opacity .45s}
+  body.idle #dock, body.idle #brand{opacity:0;pointer-events:none}
+  .grp{display:flex;align-items:center;gap:10px}
+  .btn{height:52px;padding:0 20px;border-radius:16px;border:0;cursor:pointer;font-size:16px;font-weight:600;
+    background:var(--glass);color:var(--ink);display:inline-flex;align-items:center;gap:9px}
+  .btn:hover{filter:brightness(.97)}
+  .btn:focus-visible,.sq:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+  .btn.rec{background:var(--red);color:#fff;font-weight:700;padding:0 24px}
+  .btn.rec .dot{width:14px;height:14px;border-radius:50%;background:#fff}
+  body.recording .btn.rec .dot{border-radius:3px}
+  .btn.play{background:var(--ink);color:#fff}
+  .btn.toggle.on{background:#FFF6DE;box-shadow:inset 0 0 0 2px var(--gold);color:#6A4500}
+  .pace{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:18px;background:var(--glass)}
+  .pace small{font-size:13px;color:var(--ink2);padding-left:6px}
+  .sq{width:44px;height:44px;border-radius:13px;border:0;background:var(--chip);font-size:22px;color:var(--ink);cursor:pointer}
+  #wpm{min-width:92px;text-align:center;font-weight:700;font-size:17px;font-variant-numeric:tabular-nums}
+
+  /* ---------- panels ---------- */
+  .panel{position:fixed;top:0;right:0;bottom:0;width:min(520px,92vw);z-index:10;background:rgba(250,251,255,.97);
+    box-shadow:-12px 0 40px rgba(27,35,80,.18);padding:28px 28px 24px;display:none;flex-direction:column;gap:14px;overflow:auto}
+  .panel.open{display:flex}
+  .panel h2{margin:0;font-size:20px}
+  .panel p.hint{margin:0;font-size:13.5px;color:var(--ink3);line-height:1.5}
+  .panel label{font-size:13px;font-weight:600;color:var(--ink2);display:flex;flex-direction:column;gap:6px}
+  .panel select,.panel input[type=number]{height:42px;border-radius:12px;border:1px solid #D3D8EE;background:#fff;padding:0 10px;font-size:15px;color:var(--ink)}
+  .panel .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .panel .chk{flex-direction:row;align-items:center;gap:10px;font-weight:400;font-size:14.5px;color:var(--ink)}
+  .panel .chk input{width:20px;height:20px;accent-color:var(--gold)}
+  #text{flex:1;min-height:260px;border-radius:14px;border:1px solid #D3D8EE;padding:14px;font-size:16px;line-height:1.5;
+    color:var(--ink);resize:none;background:#fff}
+  .filebtn{position:relative;overflow:hidden}
+  .filebtn input{position:absolute;inset:0;opacity:0;cursor:pointer}
+  .x{position:absolute;top:18px;right:18px;width:40px;height:40px;border-radius:12px;border:0;background:var(--chip);font-size:20px;cursor:pointer;color:var(--ink)}
+
+  #count{position:fixed;inset:0;z-index:9;display:none;align-items:center;justify-content:center;pointer-events:none;
+    font-size:min(38vh,320px);font-weight:700;color:var(--gold);text-shadow:0 6px 30px rgba(27,35,80,.18)}
+  #toast{position:fixed;left:50%;bottom:100px;transform:translateX(-50%);z-index:11;max-width:min(680px,90vw);
+    background:var(--ink);color:#fff;border-radius:16px;padding:14px 18px;font-size:15px;line-height:1.45;display:none;
+    box-shadow:0 10px 30px rgba(27,35,80,.3)}
+  #toast .acts{display:flex;gap:10px;margin-top:10px}
+  #toast button{height:38px;padding:0 14px;border-radius:10px;border:0;cursor:pointer;font-weight:600}
+  #toast .yes{background:var(--gold);color:#2A1A00}
+  #toast .no{background:rgba(255,255,255,.15);color:#fff}
+</style>
+</head>
+<body>
+
+<svg id="wash" viewBox="0 0 1440 900" preserveAspectRatio="none" aria-hidden="true">
+  <defs>
+    <filter id="wc" x="-20%" y="-20%" width="140%" height="140%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.009" numOctaves="3" seed="11"/>
+      <feDisplacementMap in="SourceGraphic" scale="90"/>
+      <feGaussianBlur stdDeviation="18"/>
+    </filter>
+  </defs>
+  <g filter="url(#wc)">
+    <ellipse cx="720" cy="-40" rx="900" ry="210" fill="#C9D2F2" opacity=".7"/>
+    <ellipse cx="220" cy="930" rx="620" ry="250" fill="#FBD9C0" opacity=".75"/>
+    <ellipse cx="1240" cy="950" rx="600" ry="230" fill="#F8E2A6" opacity=".7"/>
+    <ellipse cx="1380" cy="420" rx="200" ry="300" fill="#DCD3F0" opacity=".5"/>
+  </g>
+</svg>
+
+<div id="stage"><div id="script"></div></div>
+<div id="rule"></div>
+
+<div id="brand"><b>PROMPTER</b><span id="docname">Untitled script</span></div>
+<div id="clock">0:00 / 0:00</div>
+
+<div id="cam" title="Click to enlarge for framing">
+  <video id="video" autoplay muted playsinline class="mirror"></video>
+  <div id="camMsg">Camera off.<br>Open ⚙ Camera to turn it on.</div>
+  <div id="rec"><i></i><span id="recTime">REC 0:00</span></div>
+</div>
+
+<div id="count"></div>
+
+<div id="dock">
+  <div class="grp">
+    <button class="btn rec" id="recBtn" title="Record (R)"><span class="dot"></span><span id="recLabel">Record</span></button>
+    <button class="btn play" id="playBtn" title="Start / pause scroll (Space)">▶ Start</button>
+    <button class="btn" id="topBtn" title="Back to top">⏮</button>
+  </div>
+  <div class="pace">
+    <small>Pace</small>
+    <button class="sq" id="slower" aria-label="Slower">−</button>
+    <span id="wpm">120 wpm</span>
+    <button class="sq" id="faster" aria-label="Faster">+</button>
+  </div>
+  <div class="grp">
+    <button class="btn toggle" id="voiceBtn" title="Scroll follows your voice (V)">Voice-follow</button>
+    <button class="btn" id="smaller" aria-label="Smaller text">A−</button>
+    <button class="btn" id="bigger" aria-label="Bigger text">A+</button>
+    <button class="btn" id="scriptBtn">Script</button>
+    <button class="btn" id="camBtn" aria-label="Camera settings">⚙ Camera</button>
+  </div>
+</div>
+
+<!-- script panel -->
+<div class="panel" id="scriptPanel">
+  <button class="x" data-close aria-label="Close">✕</button>
+  <h2>Script</h2>
+  <p class="hint"><b>Google Drive:</b> click “Open from Google Drive” and pick your script's Google Doc.<br>
+  <b>Word:</b> click “Open Word or text file.”<br>
+  <b>Google Docs:</b> in the doc, File → Download → Microsoft Word (.docx), then open it here — or press Ctrl+A, Ctrl+C in the doc and paste below.<br>
+  Blank line = pause. Lines in [brackets] = stage cues. *Asterisks* = gold emphasis.</p>
+  <div class="row">
+    <button class="btn filebtn">Open Word or text file<input type="file" id="file" accept=".docx,.txt,.md,text/plain,application/vnd.openxmlformats-officedocument.wordprocessingml.document"></button>
+    <button class="btn" id="driveBtn">Open from Google Drive</button>
+  </div>
+  <textarea id="text" spellcheck="false"></textarea>
+  <label class="chk"><input type="checkbox" id="phrase"> Break long sentences into short lines</label>
+  <div class="row"><button class="btn play" id="useScript">Use this script</button></div>
+</div>
+
+<!-- camera panel -->
+<div class="panel" id="camPanel">
+  <button class="x" data-close aria-label="Close">✕</button>
+  <h2>Camera & recording</h2>
+  <div class="row"><button class="btn play" id="camOn">Turn camera on</button><button class="btn" id="camOff">Turn off</button></div>
+  <label>Camera<select id="camSel"></select></label>
+  <label>Microphone<select id="micSel"></select></label>
+  <label>Orientation<select id="orient">
+    <option value="portrait">Vertical 9:16 (TikTok, Shorts, Reels)</option>
+    <option value="landscape">Landscape 16:9 (YouTube, X)</option>
+  </select></label>
+  <label>Quality<select id="qual">
+    <option value="1080">1080p (recommended)</option>
+    <option value="2160">4K (Insta360 — big files, best for short takes)</option>
+    <option value="720">720p (smallest files)</option>
+  </select></label>
+  <label>Preview size<select id="camSize">
+    <option value="small">Small, under the webcam</option>
+    <option value="big">Large, for framing</option>
+    <option value="hidden">Hidden</option>
+  </select></label>
+  <label class="chk"><input type="checkbox" id="mirrorCam" checked> Mirror the preview (the recording is never mirrored)</label>
+  <label class="chk"><input type="checkbox" id="mirrorText"> Mirror the script (for teleprompter glass)</label>
+  <h2 style="margin-top:8px">Pacing</h2>
+  <label>Pause at each blank line (seconds)<input type="number" id="pause" min="0" max="4" step="0.1"></label>
+  <h2 style="margin-top:8px">Where takes are saved</h2>
+  <p class="hint" id="dirName">Saving to: <b>Downloads</b></p>
+  <div class="row"><button class="btn play" id="pickDir">Choose save folder</button><button class="btn" id="clearDir">Use Downloads</button></div>
+  <p class="hint">Tip: choose a folder inside <b>Google Drive</b> (from Google Drive for desktop). Every take lands there for PowerDirector and uploads to Drive by itself. Takes are named Prompter_date_time.</p>
+  <div class="row"><button class="btn" id="saveAgain">Save last take again</button></div>
+  <p class="hint" id="fmtNote"></p>
+  <p class="hint"><b>Keys:</b> Space start/pause · R record · ↑ ↓ pace · ← → nudge · V voice-follow · Esc close</p>
+</div>
+
+<div id="toast"><div id="toastMsg"></div><div class="acts"></div></div>
+
+<script>
+(function(){
+"use strict";
+
+/* ========== GOOGLE DRIVE KEY (fill in once) ==========
+   Paste the three values from Google Cloud between the quotes.
+   While any of them is empty, "Open from Google Drive" says the key isn't set up yet. */
+var GOOGLE_CLIENT_ID = "";   // OAuth client ID, ends in .apps.googleusercontent.com
+var GOOGLE_API_KEY   = "";   // API key, starts with AIza
+var GOOGLE_APP_ID    = "";   // project number (digits only)
+/* ===================================================== */
+
+var DEFAULT_SCRIPT = [
+"*SHIP 42: THE SCRAPE AND THE STEEL WOOL*","","[Open: onboard clip, arm sliding past the ship]","","On November 14th,","SpaceX caught the Starship upper stage","for the first time ever..","And right as the arms closed in...","this happened.","","[Cue: puff of black dust, slowed down]","","For years, the big question","for Starship's heat shield was reentry.","Can the new tiles hold up under hellish conditions of mach 25?","This catch added a second question:","can it survive the arm?","","[Cue: ground photo of the scraped strip]","","The tower arms slid on the coated strip","beside the tiles,","just below the forward flaps,","where SpaceX says the catch fittings sit.","Photos show one strip of damage","in line with the fitting,","where the coating rubbed and crushed off.","","Musk says the coating","\"will be replaced with stainless steel wool","for future flights,\"","and he agreed it should survive reentry","and not scrape off.","SpaceX hasn't named the form or alloy they are developing.","Photos of Ship 42's aft flap show","a gray quilted metal panel","that some think is a test patch,","but SpaceX hasn't confirmed it.","","[Cue: original NASA figure, then Ani's 3D stills]","","The idea isn't new:","in 1974, Hughes built seven","metal-wool heat-shield panels","for NASA's Shuttle program,","and early tests were called \"very promising,\"","though no results were ever published.","","The wool works like a blanket,","slowing heat on its way to the hull","and radiating it back out","from its outer face.","When the arm rubs it,","it should flatten","instead of crumbling to dust.","","[Cue: test-patch photo]","","If those photos are right,","the fix could be a gray, quilted rectangle","right where the arm makes contact.","It's a soft layer that takes the scrape","and keeps the heat off the steel.","","The open question","is what happens after it's crushed.","Does the wool spring back,","or slowly flatten and insulate less?","","[Cue: wide shot, ship in the arms]","","Every ship that gets caught","will meet that arm.","So on the next flight, I'm watching","for metal panels","where that black strip used to be...","and how they look after the catch."
+].join("\n");
+
+var $ = function(id){ return document.getElementById(id); };
+var root = document.documentElement, body = document.body;
+var stage = $("stage"), scriptEl = $("script");
+
+/* ---------- settings ---------- */
+var KEY = "pirateprompter.v1";
+var S = { wpm:120, pause:0.9, size:0, text:DEFAULT_SCRIPT, name:"Ship 42 — The Scrape and the Steel Wool", phrase:false,
+          cam:"", mic:"", qual:"1080", orient:"portrait", camSize:"small", mirrorCam:true, mirrorText:false };
+try { var saved = JSON.parse(localStorage.getItem(KEY) || "null"); if (saved) for (var k in saved) if (k in S) S[k] = saved[k]; } catch(e){}
+function save(){ try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){} }
+
+/* ---------- script parsing ---------- */
+var items = [], total = 0, words = [];
+function esc(s){ return s.replace(/[&<>"]/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]; }); }
+function splitPhrases(line){
+  if (line.length <= 44) return [line];
+  var parts = line.split(/(?<=[.!?…])\s+/), out = [];
+  parts.forEach(function(p){
+    if (p.length <= 44) { out.push(p); return; }
+    var sub = p.split(/(?<=[,;:—])\s+/), cur = "";
+    sub.forEach(function(s){
+      if (!cur) cur = s; else if ((cur + " " + s).length <= 44) cur += " " + s; else { out.push(cur); cur = s; }
+    });
+    if (cur) out.push(cur);
+  });
+  return out;
+}
+function norm(w){ return w.toLowerCase().replace(/[’']/g,"").replace(/[^a-z0-9]+/g,""); }
+
+function render(){
+  scriptEl.innerHTML = ""; items = []; words = []; cur = -1;
+  var raw = S.text.replace(/\r/g,"").split("\n");
+  var lines = [];
+  raw.forEach(function(r){
+    var s = r.trim();
+    if (!s) { lines.push(""); return; }
+    if (S.phrase && !/^\[.*\]$/.test(s)) splitPhrases(s).forEach(function(p){ lines.push(p); });
+    else lines.push(s);
+  });
+  lines.forEach(function(s){
+    if (!s) {
+      var g = document.createElement("div"); g.className = "gap"; scriptEl.appendChild(g);
+      if (items.length) items[items.length-1].gapAfter = true;
+      return;
+    }
+    var el = document.createElement("p");
+    var cue = /^\[.*\]$/.test(s);
+    var isTitle = !cue && items.length === 0 && /^\*[^*]+\*$/.test(s);
+    if (cue) { el.className = "cue"; el.textContent = s; }
+    else {
+      el.className = "ln" + (isTitle ? " title" : "");
+      el.innerHTML = esc(s).replace(/\*([^*]+)\*/g, "<em>$1</em>");
+    }
+    scriptEl.appendChild(el);
+    var plain = s.replace(/\*/g,"");
+    var wl = cue ? [] : plain.split(/\s+/).filter(Boolean);
+    var end = plain.replace(/["”')\]]+$/,"");
+    var extra = cue ? 0 : (/(\.\.\.|…)$/.test(end) ? 0.6 : /[.!?]$/.test(end) ? 0.3 : /[,;:—–-]$/.test(end) ? 0.12 : 0);
+    var it = { el:el, cue:cue, words:wl.length, extra:extra, gapAfter:false };
+    wl.forEach(function(w, j){ words.push({ n:norm(w), item:items.length, pos:j }); });
+    items.push(it);
+  });
+  scriptEl.classList.toggle("mirror", !!S.mirrorText);
+  $("docname").textContent = S.name || "Untitled script";
+  fit();
+}
+
+/* ---------- sizing & timeline ---------- */
+function autoSize(){
+  var w = scriptEl.clientWidth || window.innerWidth * 0.78;
+  return Math.round(Math.max(30, Math.min(88, w / (32 * 0.6))));
+}
+function setGuide(){
+  var c = $("cam"), camH = c.classList.contains("hidden") || c.classList.contains("big") ? 0 : (c.classList.contains("tall") ? 240 : 160);
+  var g = Math.max(camH + 70, Math.round(window.innerHeight * 0.26));
+  root.style.setProperty("--guide", g + "px");
+  return g;
+}
+var guideY = 230;
+function build(){
+  guideY = setGuide();
+  var acc = 0;
+  var st = stage.scrollTop, top0 = stage.getBoundingClientRect().top;
+  var sizePx = parseFloat(getComputedStyle(scriptEl).fontSize) || 56;
+  items.forEach(function(it){
+    var r = it.el.getBoundingClientRect();
+    it.y = r.top - top0 + st - guideY - sizePx * 0.575;
+    it.h = r.height;
+    it.t = acc;
+    var d = it.cue ? 0.2 : (it.words / S.wpm) * 60 + it.extra;
+    if (it.gapAfter) d += S.pause;
+    it.d = Math.max(d, it.cue ? 0.2 : 0.35);
+    acc += it.d;
+  });
+  total = acc;
+}
+function nextY(i){ return i + 1 < items.length ? items[i+1].y : items[i].y + items[i].h; }
+function yAt(t){
+  if (!items.length) return 0;
+  if (t <= 0) return items[0].y;
+  for (var i = 0; i < items.length; i++){
+    var it = items[i];
+    if (t < it.t + it.d) return it.y + (nextY(i) - it.y) * ((t - it.t) / it.d);
+  }
+  var L = items.length - 1; return nextY(L);
+}
+function tAt(y){
+  if (!items.length || y <= items[0].y) return 0;
+  for (var i = 0; i < items.length; i++){
+    var it = items[i], ny = nextY(i);
+    if (y < ny) return it.t + it.d * Math.max(0, Math.min(1, (y - it.y) / ((ny - it.y) || 1)));
+  }
+  return total;
+}
+function fit(){
+  var frac = total ? T / total : 0;
+  var sz = S.size || autoSize();
+  root.style.setProperty("--size", sz + "px");
+  build();
+  T = frac * total;
+  stage.scrollTop = Math.max(0, yAt(T));
+  focusLine(); ui();
+}
+
+/* ---------- focus (translucent → opaque → translucent) ---------- */
+var cur = -1;
+function focusLine(){
+  var y = stage.scrollTop, best = 0;
+  for (var i = 0; i < items.length; i++){ if (items[i].y <= y + 2){ if (!items[i].cue) best = i; } else break; }
+  if (best === cur) return;
+  items.forEach(function(it, i){
+    if (it.cue) return;
+    it.el.classList.toggle("now", i === best);
+    it.el.classList.toggle("past", i < best);
+  });
+  cur = best;
+}
+
+/* ---------- playback ---------- */
+var playing = false, T = 0, last = null, voiceOn = true;
+function frame(ts){
+  if (!playing) return;
+  if (!voiceOn){
+    if (last !== null) T += (ts - last) / 1000;
+    last = ts;
+    if (T >= total){ T = total; stage.scrollTop = yAt(T); focusLine(); stopPlay(true); return; }
+    stage.scrollTop = yAt(T);
+  } else {
+    // ease toward the voice target
+    var d = voiceY - stage.scrollTop;
+    if (Math.abs(d) > 0.5) stage.scrollTop += d * 0.12;
+    T = tAt(stage.scrollTop);
+  }
+  focusLine(); ui();
+  requestAnimationFrame(frame);
+}
+var take = null;
+function startPlay(){
+  if (playing) return;
+  T = tAt(stage.scrollTop); if (T >= total - 0.5){ T = 0; stage.scrollTop = yAt(0); }
+  playing = true; last = null;
+  if (!take) take = { f0: total ? T / total : 0, active: 0, mark: performance.now() };
+  else take.mark = performance.now();
+  if (voiceOn) startVoice();
+  idleSoon(); ui(); requestAnimationFrame(frame);
+}
+function stopPlay(finished){
+  if (!playing) return;
+  playing = false; last = null;
+  if (take) take.active += (performance.now() - take.mark) / 1000;
+  stopVoice(); wake(); ui();
+  if (finished) offerCalibration();
+}
+function toggle(){
+  if (counting){ cancelCountdown(); return; }
+  if (playing) { stopPlay(false); return; }
+  var atTop = tAt(stage.scrollTop) < 0.5 || tAt(stage.scrollTop) >= total - 0.5;
+  atTop ? countdown(startPlay) : startPlay();
+}
+
+function offerCalibration(){
+  if (!take) return;
+  var planned = (1 - take.f0) * total, spoken = take.active;
+  take = null;
+  if (planned < 20 || spoken < 10) return;            // too short a run to judge
+  var eff = Math.round(S.wpm * (planned / spoken) / 5) * 5;
+  if (!isFinite(eff) || Math.abs(eff - S.wpm) < 5 || eff < 60 || eff > 260) return;
+  toast("Your pace this take averaged about " + eff + " wpm (the prompter is set to " + S.wpm + "). Use " + eff + " as your new default?",
+    [["Use " + eff, function(){ S.wpm = eff; save(); fit(); }], ["Keep " + S.wpm, null]]);
+}
+
+var counting = false, countIv = null;
+function countdown(cb){
+  if (counting) return; counting = true;
+  var c = $("count"), k = 3; c.style.display = "flex"; c.textContent = k;
+  countIv = setInterval(function(){
+    k--; if (k <= 0){ cancelCountdown(); cb(); } else c.textContent = k;
+  }, 800);
+}
+function cancelCountdown(){ clearInterval(countIv); countIv = null; counting = false; $("count").style.display = "none"; }
+
+/* ---------- UI ---------- */
+function fmt(s){ s = Math.max(0, Math.round(s)); return Math.floor(s/60) + ":" + ("0" + s % 60).slice(-2); }
+function ui(){
+  $("playBtn").textContent = playing ? "❚❚ Pause" : "▶ Start";
+  $("wpm").textContent = S.wpm + " wpm";
+  $("clock").textContent = fmt(playing ? T : tAt(stage.scrollTop)) + " / " + fmt(total);
+  $("voiceBtn").classList.toggle("on", voiceOn);
+  $("voiceBtn").textContent = voiceOn ? "Voice-follow on" : "Voice-follow";
+}
+var idleTimer = null;
+function wake(){ body.classList.remove("idle"); clearTimeout(idleTimer); if (playing || recording) idleSoon(); }
+function idleSoon(){ clearTimeout(idleTimer); idleTimer = setTimeout(function(){ if (playing || recording) body.classList.add("idle"); }, 2500); }
+document.addEventListener("mousemove", wake);
+document.addEventListener("click", function(e){
+  var b = e.target.closest && e.target.closest("button");
+  if (b && !b.closest(".panel")) b.blur();
+});
+
+function keepPlace(fn){ var frac = total ? (playing ? T : tAt(stage.scrollTop)) / total : 0; fn(); build(); T = frac * total; stage.scrollTop = yAt(T); focusLine(); ui(); }
+function setWpm(v){ S.wpm = Math.max(60, Math.min(260, v)); save(); keepPlace(function(){}); }
+$("slower").onclick = function(){ setWpm(S.wpm - 5); };
+$("faster").onclick = function(){ setWpm(S.wpm + 5); };
+$("playBtn").onclick = toggle;
+$("topBtn").onclick = function(){ stopPlay(false); T = 0; take = null; stage.scrollTop = yAt(0); focusLine(); ui(); };
+$("smaller").onclick = function(){ S.size = Math.max(24, (S.size || autoSize()) - 4); save(); fit(); };
+$("bigger").onclick = function(){ S.size = Math.min(120, (S.size || autoSize()) + 4); save(); fit(); };
+
+var downY = null, moved = false;
+stage.addEventListener("pointerdown", function(e){ downY = e.clientY; moved = false; });
+stage.addEventListener("pointermove", function(e){ if (downY !== null && Math.abs(e.clientY - downY) > 8) moved = true; });
+stage.addEventListener("pointerup", function(){ if (downY !== null && !moved) toggle(); downY = null; });
+stage.addEventListener("scroll", function(){ if (!playing){ focusLine(); ui(); } }, { passive:true });
+stage.addEventListener("wheel", function(){ if (playing && !voiceOn) setTimeout(function(){ T = tAt(stage.scrollTop); }, 0); }, { passive:true });
+
+/* ---------- panels ---------- */
+function openPanel(id){ document.querySelectorAll(".panel").forEach(function(p){ p.classList.toggle("open", p.id === id && !p.classList.contains("open")); }); }
+document.querySelectorAll("[data-close]").forEach(function(b){ b.onclick = function(){ b.parentElement.classList.remove("open"); }; });
+$("scriptBtn").onclick = function(){ stopPlay(false); $("text").value = S.text; $("phrase").checked = !!S.phrase; openPanel("scriptPanel");
+  if (location.protocol === "https:" && driveKeySet()) googleLibs().catch(function(){}); };
+$("camBtn").onclick = function(){ openPanel("camPanel"); refreshDevices(); };
+$("useScript").onclick = function(){
+  S.text = $("text").value.trim() ? $("text").value : DEFAULT_SCRIPT;
+  S.phrase = $("phrase").checked; save();
+  $("scriptPanel").classList.remove("open");
+  T = 0; take = null; render(); stage.scrollTop = 0; fit();
+};
+
+/* ---------- .docx / text loading (no internet needed) ---------- */
+async function inflateRaw(bytes){
+  var ds = new DecompressionStream("deflate-raw");
+  var stream = new Blob([bytes]).stream().pipeThrough(ds);
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+async function readZipEntry(buf, wanted){
+  var dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
+  var eocd = -1;
+  for (var i = buf.length - 22; i >= Math.max(0, buf.length - 70000); i--){ if (dv.getUint32(i, true) === 0x06054b50){ eocd = i; break; } }
+  if (eocd < 0) throw new Error("not a Word file");
+  var n = dv.getUint16(eocd + 10, true), p = dv.getUint32(eocd + 16, true);
+  for (var e = 0; e < n; e++){
+    if (dv.getUint32(p, true) !== 0x02014b50) break;
+    var method = dv.getUint16(p + 10, true), csize = dv.getUint32(p + 20, true);
+    var nl = dv.getUint16(p + 28, true), xl = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true);
+    var lho = dv.getUint32(p + 42, true);
+    var name = new TextDecoder().decode(buf.subarray(p + 46, p + 46 + nl));
+    if (name === wanted){
+      var lnl = dv.getUint16(lho + 26, true), lxl = dv.getUint16(lho + 28, true);
+      var start = lho + 30 + lnl + lxl, data = buf.subarray(start, start + csize);
+      var out = method === 0 ? data : await inflateRaw(data);
+      return new TextDecoder().decode(out);
+    }
+    p += 46 + nl + xl + cl;
+  }
+  throw new Error("no document text found");
+}
+function docxToText(xml){
+  var doc = new DOMParser().parseFromString(xml, "application/xml");
+  var W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+  var paras = doc.getElementsByTagNameNS(W, "p"), out = [];
+  for (var i = 0; i < paras.length; i++){
+    var s = "", walker = doc.createTreeWalker(paras[i], NodeFilter.SHOW_ELEMENT);
+    var node = walker.currentNode;
+    while (node){
+      if (node.namespaceURI === W){
+        if (node.localName === "t") s += node.textContent;
+        else if (node.localName === "tab") s += " ";
+        else if (node.localName === "br" || node.localName === "cr") s += "\n";
+      }
+      node = walker.nextNode();
+    }
+    out.push(s.replace(/[ \t]+/g, " ").replace(/ *\n */g, "\n").trim());
+  }
+  return out.join("\n").replace(/\n{3,}/g, "\n\n").trim();
+}
+$("file").onchange = async function(e){
+  var f = e.target.files && e.target.files[0]; if (!f) return;
+  try {
+    var txt;
+    if (/\.docx$/i.test(f.name)){
+      var buf = new Uint8Array(await f.arrayBuffer());
+      txt = docxToText(await readZipEntry(buf, "word/document.xml"));
+    } else txt = await f.text();
+    $("text").value = txt;
+    S.name = f.name.replace(/\.(docx|txt|md)$/i, "");
+  } catch(err){ toast("Couldn't read that file (" + err.message + "). If it's an older .doc, save it as .docx and try again.", [["OK", null]]); }
+  e.target.value = "";
+};
+
+/* ---------- Google Drive loading (Google Docs, Word .docx, text) ---------- */
+var DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file";
+var gTok = null, gTokExp = 0, gTokClient = null, gLibs = null, gPickerOpen = false;
+function driveKeySet(){ return !!(GOOGLE_CLIENT_ID && GOOGLE_API_KEY && GOOGLE_APP_ID); }
+function loadScript(src){
+  return new Promise(function(res, rej){
+    var s = document.createElement("script"); s.src = src; s.async = true;
+    s.onload = res; s.onerror = function(){ s.remove(); rej(new Error("couldn't load " + src)); };
+    document.head.appendChild(s);
+  });
+}
+function googleLibs(){
+  if (!gLibs){
+    gLibs = Promise.all([
+      loadScript("https://accounts.google.com/gsi/client"),
+      loadScript("https://apis.google.com/js/api.js").then(function(){
+        return new Promise(function(res, rej){
+          gapi.load("picker", { callback: res, onerror: function(){ rej(new Error("picker")); },
+            timeout: 20000, ontimeout: function(){ rej(new Error("picker timeout")); } });
+        });
+      })
+    ]).catch(function(e){ gLibs = null; throw e; });
+  }
+  return gLibs;
+}
+function driveSignIn(){
+  if (!gTokClient){
+    gTokClient = google.accounts.oauth2.initTokenClient({
+      client_id: GOOGLE_CLIENT_ID,
+      scope: DRIVE_SCOPE,
+      callback: function(resp){
+        if (!resp || resp.error){
+          toast(resp && resp.error === "access_denied"
+            ? "Google sign-in was turned down, so the prompter can't open your Drive. Click Open from Google Drive to try again."
+            : "Google sign-in didn't finish" + (resp && resp.error ? " (" + resp.error + ")" : "") + ". Click Open from Google Drive to try again.", [["OK", null]]);
+          return;
+        }
+        if (!google.accounts.oauth2.hasGrantedAllScopes(resp, DRIVE_SCOPE)){
+          toast("You signed in, but the box that lets the prompter open the files you pick wasn't ticked. Click Open from Google Drive again and tick that box.", [["OK", null]]);
+          return;
+        }
+        gTok = resp.access_token;
+        gTokExp = Date.now() + (parseInt(resp.expires_in, 10) || 3600) * 1000;
+        showPicker();
+      },
+      error_callback: function(err){
+        var t = err && err.type;
+        if (t === "popup_failed_to_open") toast("Chrome blocked the Google sign-in window. Click the blocked-window icon at the right end of the address bar, choose Always allow, then click Open from Google Drive again.", [["OK", null]]);
+        else if (t === "popup_closed") toast("The Google sign-in window closed before you finished. Click Open from Google Drive to try again.", [["OK", null]]);
+        else toast("Google sign-in didn't finish. Click Open from Google Drive to try again.", [["OK", null]]);
+      }
+    });
+  }
+  gTokClient.requestAccessToken();
+}
+function showPicker(){
+  if (gPickerOpen) return;
+  var P = google.picker;
+  var view = new P.DocsView(P.ViewId.DOCS)
+    .setMimeTypes("application/vnd.google-apps.document,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,text/markdown")
+    .setIncludeFolders(true)
+    .setSelectFolderEnabled(false)
+    .setMode(P.DocsViewMode.LIST);
+  var picker = new P.PickerBuilder()
+    .addView(view)
+    .setOAuthToken(gTok)
+    .setDeveloperKey(GOOGLE_API_KEY)
+    .setAppId(GOOGLE_APP_ID)
+    .setOrigin(location.protocol + "//" + location.host)
+    .setTitle("Pick your script")
+    .setCallback(function(data){
+      if (data.action === P.Action.CANCEL){ gPickerOpen = false; return; }
+      if (data.action !== P.Action.PICKED) return;
+      gPickerOpen = false;
+      var d = data.docs && data.docs[0];
+      if (d) loadDriveFile(d);
+    })
+    .build();
+  gPickerOpen = true;
+  picker.setVisible(true);
+}
+async function loadDriveFile(d){
+  var id = d.id, title = d.name || "Google Drive script", mime = d.mimeType || "";
+  var gdoc = mime === "application/vnd.google-apps.document";
+  var base = "https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(id);
+  var url = gdoc ? base + "/export?mimeType=" + encodeURIComponent("text/plain") : base + "?alt=media";
+  var r;
+  try { r = await fetch(url, { headers: { Authorization: "Bearer " + gTok } }); }
+  catch(e){ toast("Couldn't reach Google Drive. Check the internet connection and try again.", [["OK", null]]); return; }
+  if (r.status === 401){ gTok = null; gTokExp = 0; toast("Your Google sign-in ran out. Click Open from Google Drive again.", [["OK", null]]); return; }
+  if (!r.ok){ toast("Google Drive wouldn't hand over “" + title + "” (error " + r.status + "). Pick it again from the Drive window, or download it as Word and open that.", [["OK", null]]); return; }
+  try {
+    var txt;
+    if (gdoc || /^text\//.test(mime) || /\.(txt|md)$/i.test(title)) txt = await r.text();
+    else if (/wordprocessingml/.test(mime) || /\.docx$/i.test(title)){
+      var buf = new Uint8Array(await r.arrayBuffer());
+      txt = docxToText(await readZipEntry(buf, "word/document.xml"));
+    } else { toast("“" + title + "” isn't a Google Doc, Word file or text file.", [["OK", null]]); return; }
+    txt = txt.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
+    if (!txt.trim()){ toast("“" + title + "” came through empty.", [["OK", null]]); return; }
+    $("text").value = txt;
+    S.name = title.replace(/\.(docx|txt|md)$/i, "");
+    toast("Loaded “" + S.name + "”. Click Use this script to put it on the prompter.", [["OK", null]]);
+  } catch(err){ toast("Couldn't read “" + title + "” (" + err.message + ").", [["OK", null]]); }
+}
+$("driveBtn").onclick = async function(){
+  if (location.protocol === "file:"){ toast("Google only lets the web version open Drive. Open spacepirate81.github.io/prompter in Chrome and use this button there.", [["OK", null]]); return; }
+  if (!driveKeySet()){ toast("The Google key isn't set up yet, so this button can't open Drive. You can still open a Word or text file, or paste the script.", [["OK", null]]); return; }
+  try { await googleLibs(); }
+  catch(e){ toast("Couldn't reach Google. Check the internet connection and try again.", [["OK", null]]); return; }
+  if (gTok && Date.now() < gTokExp - 60000) showPicker(); else driveSignIn();
+};
+
+/* ---------- camera & recording ---------- */
+var stream = null, recorder = null, recording = false, recStart = 0, recTimer = null, lastTake = null;
+var video = $("video");
+function camLayout(){
+  var c = $("cam"); c.classList.toggle("big", S.camSize === "big"); c.classList.toggle("hidden", S.camSize === "hidden");
+  c.classList.toggle("tall", isTall());
+  video.classList.toggle("mirror", !!S.mirrorCam);
+  keepPlace(function(){});
+}
+function isTall(){
+  if (stream){
+    if (video.videoWidth && video.videoHeight) return video.videoHeight > video.videoWidth;
+    var t = stream.getVideoTracks()[0], st = t && t.getSettings ? t.getSettings() : {};
+    if (st.width && st.height) return st.height > st.width;
+  }
+  return S.orient === "portrait";
+}
+function camShape(){ if ($("cam").classList.contains("tall") !== isTall()) camLayout(); }
+video.addEventListener("loadedmetadata", camShape);
+video.addEventListener("resize", camShape);
+async function refreshDevices(){
+  try {
+    var list = await navigator.mediaDevices.enumerateDevices();
+    fill($("camSel"), list.filter(function(d){ return d.kind === "videoinput"; }), S.cam, /insta360/i);
+    fill($("micSel"), list.filter(function(d){ return d.kind === "audioinput"; }), S.mic, /mv7|shure/i);
+  } catch(e){}
+}
+function fill(sel, devs, want, prefer){
+  sel.innerHTML = "";
+  devs.forEach(function(d, i){
+    var o = document.createElement("option"); o.value = d.deviceId; o.textContent = d.label || ("Device " + (i + 1)); sel.appendChild(o);
+  });
+  var pick = devs.find(function(d){ return d.deviceId === want; }) || devs.find(function(d){ return prefer.test(d.label); });
+  if (pick) sel.value = pick.deviceId;
+}
+async function camOn(){
+  camOffNow();
+  var h = parseInt(S.qual, 10), w = Math.round(h * 16 / 9), tall = S.orient === "portrait";
+  var cons = {
+    video: tall
+      ? { width: { ideal: h }, height: { ideal: w }, frameRate: { ideal: 30 }, resizeMode: "none" }
+      : { width: { ideal: w }, height: { ideal: h }, frameRate: { ideal: 30 } },
+    audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
+  };
+  if (S.cam) cons.video.deviceId = { exact: S.cam };
+  if (S.mic) cons.audio.deviceId = { exact: S.mic };
+  var noMic = false;
+  try {
+    try { stream = await navigator.mediaDevices.getUserMedia(cons); }
+    catch(e1){
+      delete cons.video.deviceId; delete cons.audio.deviceId;
+      try { stream = await navigator.mediaDevices.getUserMedia(cons); }
+      catch(e2){ stream = await navigator.mediaDevices.getUserMedia({ video: cons.video }); noMic = true; toast("Camera is on, but the microphone couldn't open. This take would have no sound.", [["OK", null]]); }
+    }
+    video.srcObject = stream; $("camMsg").style.display = "none";
+    await refreshDevices();
+    var auto = Array.from($("camSel").options).find(function(o){ return /insta360/i.test(o.textContent); });
+    if (!S.cam && auto && stream.getVideoTracks()[0].getSettings().deviceId !== auto.value){ S.cam = auto.value; save(); return camOn(); }
+    var mv7 = Array.from($("micSel").options).find(function(o){ return /mv7|shure/i.test(o.textContent); });
+    var at = stream.getAudioTracks()[0];
+    if (!S.mic && mv7 && at && at.getSettings().deviceId !== mv7.value){ S.mic = mv7.value; save(); return camOn(); }
+    var st = stream.getVideoTracks()[0].getSettings();
+    $("fmtNote").textContent = "Camera is giving " + st.width + "×" + st.height + (st.height > st.width ? " (vertical)" : " (landscape)") + " at " + Math.round(st.frameRate || 30) + " fps. Saving as " + pickType().label + ".";
+    camLayout();
+    if (tall && st.width > st.height && !noMic) toast("The camera is sending a wide picture, so takes will be landscape. For vertical: mount the Insta360 on its side, turn on Portrait Resolution in Insta360 Link Controller, close Link Controller, then Turn camera on again.", [["OK", null]]);
+  } catch(e){
+    $("camMsg").style.display = "flex";
+    $("camMsg").innerHTML = "Couldn't open the camera.<br>Close any other app using it (Camera app, Insta360 Link Controller's preview, Zoom) and try again.";
+  }
+}
+function camOffNow(){ if (stream){ stream.getTracks().forEach(function(t){ t.stop(); }); stream = null; } video.srcObject = null; $("camMsg").style.display = "flex"; $("camMsg").innerHTML = "Camera off.<br>Open ⚙ Camera to turn it on."; camShape(); }
+function pickType(){
+  var opts = [
+    ["video/mp4;codecs=avc1.640028,mp4a.40.2","mp4"],["video/mp4;codecs=avc1,mp4a.40.2","mp4"],["video/mp4","mp4"],
+    ["video/webm;codecs=vp9,opus","webm"],["video/webm;codecs=vp8,opus","webm"],["video/webm","webm"]];
+  for (var i = 0; i < opts.length; i++) if (window.MediaRecorder && MediaRecorder.isTypeSupported(opts[i][0])) return { mime: opts[i][0], ext: opts[i][1], label: opts[i][1].toUpperCase() };
+  return { mime: "", ext: "webm", label: "WEBM" };
+}
+async function startRec(){
+  if (!stream) await camOn();
+  if (!stream) return;
+  var type = pickType(), h = parseInt(S.qual, 10);
+  var bps = h >= 2160 ? 30e6 : h >= 1080 ? 12e6 : 6e6;
+  var r, parts = [];
+  try { r = new MediaRecorder(stream, type.mime ? { mimeType: type.mime, videoBitsPerSecond: bps, audioBitsPerSecond: 192000 } : {}); }
+  catch(e){ r = new MediaRecorder(stream); }
+  r.ondataavailable = function(ev){ if (ev.data && ev.data.size) parts.push(ev.data); };
+  r.onstop = function(){
+    var mt = r.mimeType || type.mime || "video/webm";
+    lastTake = { blob: new Blob(parts, { type: mt }), ext: /mp4/.test(mt) ? "mp4" : "webm" };
+    parts = [];
+    saveTake();
+  };
+  try { r.start(1000); } catch(e){ toast("Recording couldn't start: " + e.message, [["OK", null]]); return; }
+  recorder = r;
+  recording = true; recStart = Date.now(); body.classList.add("recording"); $("recLabel").textContent = "Stop";
+  if (S.camSize === "big"){ S.camSize = "small"; $("camSize").value = "small"; save(); camLayout(); }
+  recTimer = setInterval(function(){ $("recTime").textContent = "REC " + fmt((Date.now() - recStart) / 1000); }, 500);
+  $("recTime").textContent = "REC 0:00";
+  idleSoon();
+  if (!playing){ var t0 = tAt(stage.scrollTop); if (t0 >= total - 0.5){ T = 0; stage.scrollTop = yAt(0); } countdown(startPlay); }
+}
+function stopRec(){
+  if (!recording) return;
+  recording = false; clearInterval(recTimer); body.classList.remove("recording"); $("recLabel").textContent = "Record";
+  cancelCountdown(); stopPlay(false);
+  try { recorder.stop(); } catch(e){}
+  wake();
+}
+/* ---------- save folder (remembered between sessions) ---------- */
+var dirHandle = null;
+function idb(){ return new Promise(function(res, rej){ var r = indexedDB.open("pirateprompter", 1);
+  r.onupgradeneeded = function(){ r.result.createObjectStore("kv"); }; r.onsuccess = function(){ res(r.result); }; r.onerror = function(){ rej(r.error); }; }); }
+async function idbGet(k){ try { var db = await idb(); return await new Promise(function(res){ var q = db.transaction("kv").objectStore("kv").get(k); q.onsuccess = function(){ res(q.result || null); }; q.onerror = function(){ res(null); }; }); } catch(e){ return null; } }
+async function idbSet(k, v){ try { var db = await idb(); await new Promise(function(res){ var tx = db.transaction("kv", "readwrite"), st = tx.objectStore("kv");
+  if (v === null) st.delete(k); else st.put(v, k); tx.oncomplete = res; tx.onerror = res; }); } catch(e){} }
+function showDir(){ $("dirName").innerHTML = "Saving to: <b>" + (dirHandle ? esc(dirHandle.name) : "Downloads") + "</b>"; }
+async function dirReady(ask){
+  if (!dirHandle) return false;
+  try {
+    var o = { mode: "readwrite" };
+    if ((await dirHandle.queryPermission(o)) === "granted") return true;
+    if (ask && (await dirHandle.requestPermission(o)) === "granted") return true;
+  } catch(e){}
+  return false;
+}
+$("pickDir").onclick = async function(){
+  if (!window.showDirectoryPicker){ toast("This browser can't save to a chosen folder. Use Google Chrome.", [["OK", null]]); return; }
+  try {
+    var h = await window.showDirectoryPicker({ id: "prompter-takes", mode: "readwrite", startIn: "videos" });
+    dirHandle = h; await idbSet("saveDir", h); showDir();
+    toast("Takes will save to “" + h.name + "”.", [["OK", null]]);
+  } catch(e){ /* picker closed */ }
+};
+$("clearDir").onclick = async function(){ dirHandle = null; await idbSet("saveDir", null); showDir(); };
+idbGet("saveDir").then(function(h){ if (h){ dirHandle = h; showDir(); } });
+if (!window.showDirectoryPicker){ $("pickDir").style.display = "none"; $("clearDir").style.display = "none"; }
+
+function stamp(){ var d = new Date(), p = function(n){ return ("0" + n).slice(-2); };
+  return d.getFullYear() + "-" + p(d.getMonth()+1) + "-" + p(d.getDate()) + "_" + p(d.getHours()) + "-" + p(d.getMinutes()) + "-" + p(d.getSeconds()); }
+async function saveTake(){
+  if (!lastTake) { toast("No take recorded yet.", [["OK", null]]); return; }
+  var name = "Prompter_" + stamp() + "." + lastTake.ext, mb = (lastTake.blob.size / 1048576).toFixed(0);
+  var note = "";
+  if (dirHandle){
+    if (await dirReady(true)){
+      try {
+        var fh = await dirHandle.getFileHandle(name, { create: true });
+        var w = await fh.createWritable(); await w.write(lastTake.blob); await w.close();
+        toast("Saved to " + dirHandle.name + ": " + name + " (" + mb + " MB)", [["OK", null]]);
+        return;
+      } catch(e){ note = "Couldn't write to “" + dirHandle.name + "” (" + e.message + "), so it went to Downloads instead. "; }
+    } else note = "Chrome didn't allow the save folder, so it went to Downloads instead. ";
+  }
+  var a = document.createElement("a");
+  a.href = URL.createObjectURL(lastTake.blob);
+  a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(function(){ URL.revokeObjectURL(a.href); }, 60000);
+  toast(note + "Saved to Downloads: " + name + " (" + mb + " MB)", [["OK", null]]);
+}
+async function recordKey(){ if (recording){ stopRec(); return; } if (dirHandle) await dirReady(true); startRec(); }
+$("recBtn").onclick = recordKey;
+$("camOn").onclick = function(){ if (recording){ toast("Already recording.", [["OK", null]]); return; } camOn(); };
+$("camOff").onclick = function(){ if (recording){ toast("Stop recording first.", [["OK", null]]); return; } camOffNow(); };
+$("saveAgain").onclick = saveTake;
+function busy(sel, val){ if (recording){ toast("Stop recording before changing the camera, mic, orientation or quality.", [["OK", null]]); sel.value = val; return true; } return false; }
+$("camSel").onchange = function(){ if (busy(this, S.cam)) return; S.cam = this.value; save(); if (stream) camOn(); };
+$("micSel").onchange = function(){ if (busy(this, S.mic)) return; S.mic = this.value; save(); if (stream) camOn(); };
+$("orient").onchange = function(){ if (busy(this, S.orient)) return; S.orient = this.value; save(); $("toast").style.display = "none"; camLayout(); if (stream) camOn(); };
+$("qual").onchange = function(){ if (busy(this, S.qual)) return; S.qual = this.value; save(); if (stream) camOn(); };
+$("camSize").onchange = function(){ S.camSize = this.value; save(); camLayout(); };
+$("mirrorCam").onchange = function(){ S.mirrorCam = this.checked; save(); camLayout(); };
+$("mirrorText").onchange = function(){ S.mirrorText = this.checked; save(); scriptEl.classList.toggle("mirror", S.mirrorText); };
+$("pause").onchange = function(){ S.pause = Math.max(0, Math.min(4, parseFloat(this.value) || 0)); save(); keepPlace(function(){}); };
+$("cam").onclick = function(){ S.camSize = S.camSize === "big" ? "small" : "big"; $("camSize").value = S.camSize; save(); camLayout(); };
+
+/* ---------- voice-follow (Chrome speech recognition) ---------- */
+var SR = window.SpeechRecognition || window.webkitSpeechRecognition, rec = null, voiceY = 0, wIdx = 0, heard = [];
+function wordY(i){
+  if (!words.length) return 0;
+  i = Math.max(0, Math.min(words.length - 1, i));
+  var w = words[i], it = items[w.item];
+  return it.y + (nextY(w.item) - it.y) * (w.pos / Math.max(1, it.words));
+}
+function startVoice(){
+  if (!SR){ voiceOn = false; ui(); toast("Voice-follow needs Google Chrome.", [["OK", null]]); return; }
+  if (rec) return;
+  wIdx = wordAtY(stage.scrollTop); voiceY = stage.scrollTop;
+  rec = new SR(); rec.continuous = true; rec.interimResults = true; rec.lang = "en-US";
+  rec.onresult = function(ev){
+    var txt = "";
+    for (var i = Math.max(0, ev.results.length - 3); i < ev.results.length; i++) txt += " " + ev.results[i][0].transcript;
+    heard = txt.split(/\s+/).map(norm).filter(Boolean).slice(-8);
+    match();
+  };
+  rec.onerror = function(ev){
+    if (ev.error === "not-allowed" || ev.error === "service-not-allowed"){ voiceOn = false; ui(); toast("Chrome blocked the microphone for voice-follow. Allow mic access for this page, or use the normal scroll.", [["OK", null]]); }
+    else if (ev.error === "network"){ toast("Voice-follow needs an internet connection. Switching to normal scroll.", [["OK", null]]); voiceOn = false; ui(); last = null; }
+  };
+  rec.onend = function(){ var r = rec; rec = null; if (voiceOn && playing) startVoice(); };
+  var track = stream && stream.getAudioTracks ? stream.getAudioTracks()[0] : null;
+  try { if (track && track.readyState === "live") rec.start(track); else rec.start(); }
+  catch(e){ try { rec.start(); } catch(e2){} }
+}
+function stopVoice(){ if (rec){ var r = rec; rec = null; try { r.onend = null; r.stop(); } catch(e){} } }
+function wordAtY(y){ var best = 0; for (var i = 0; i < words.length; i++){ if (wordY(i) <= y + 2) best = i; else break; } return best; }
+function match(){
+  if (!heard.length) return;
+  // Find where the last words you said sit in the script, close to where you are.
+  // The further ahead a spot is, the more of your recent words must line up there,
+  // so common words ("the", "it", "arm") can't yank the script down the page,
+  // but a skipped or misheard word won't make it lose you either.
+  var h = heard.slice(-6), hi = Math.min(words.length - 1, wIdx + 30);
+  for (var back = 0; back <= 1; back++){
+    var anchor = h[h.length - 1 - back];
+    if (!anchor) break;
+    for (var j = wIdx; j <= hi; j++){
+      if (words[j].n !== anchor) continue;
+      var score = 1, pos = j - 1, lo = Math.max(0, j - 9);
+      for (var m = h.length - 2 - back; m >= 0 && pos >= lo; m--){
+        for (var t = pos; t >= lo; t--){ if (words[t].n === h[m]){ score++; pos = t - 1; break; } }
+      }
+      var d = j - wIdx, need = d <= 5 ? (anchor.length >= 5 ? 1 : 2) : d <= 14 ? 3 : 4;
+      if (score >= need){ advance(j + 1); return; }
+    }
+  }
+}
+function advance(i){ if (i > wIdx){ wIdx = i; voiceY = wordY(i); } }
+$("voiceBtn").onclick = function(){
+  voiceOn = !voiceOn;
+  if (voiceOn && playing){ voiceY = stage.scrollTop; startVoice(); }
+  if (!voiceOn){ stopVoice(); last = null; T = tAt(stage.scrollTop); }
+  ui();
+};
+
+/* ---------- keys ---------- */
+document.addEventListener("keydown", function(e){
+  if (e.target.tagName === "TEXTAREA" || e.target.tagName === "INPUT" || e.target.tagName === "SELECT") { if (e.key === "Escape") e.target.blur(); return; }
+  if (e.key === "Escape"){ document.querySelectorAll(".panel").forEach(function(p){ p.classList.remove("open"); }); return; }
+  if (document.querySelector(".panel.open")) return;
+  if (e.code === "Space") e.preventDefault();
+  if (e.repeat) return;
+  if (e.code === "Space"){ toggle(); }
+  else if (e.key === "r" || e.key === "R"){ recordKey(); }
+  else if (e.key === "ArrowUp"){ e.preventDefault(); setWpm(S.wpm + 5); }
+  else if (e.key === "ArrowDown"){ e.preventDefault(); setWpm(S.wpm - 5); }
+  else if (e.key === "ArrowLeft"){ e.preventDefault(); T = Math.max(0, (playing ? T : tAt(stage.scrollTop)) - 3); stage.scrollTop = yAt(T); voiceY = stage.scrollTop; wIdx = wordAtY(stage.scrollTop); focusLine(); ui(); }
+  else if (e.key === "ArrowRight"){ e.preventDefault(); T = Math.min(total, (playing ? T : tAt(stage.scrollTop)) + 3); stage.scrollTop = yAt(T); voiceY = stage.scrollTop; wIdx = wordAtY(stage.scrollTop); focusLine(); ui(); }
+  else if (e.key === "v" || e.key === "V"){ $("voiceBtn").click(); }
+});
+
+/* ---------- toast ---------- */
+function toast(msg, acts){
+  var t = $("toast"), a = t.querySelector(".acts");
+  $("toastMsg").textContent = msg; a.innerHTML = "";
+  (acts || []).forEach(function(x, i){
+    var b = document.createElement("button"); b.textContent = x[0]; b.className = i === 0 ? "yes" : "no";
+    b.onclick = function(){ t.style.display = "none"; if (x[1]) x[1](); }; a.appendChild(b);
+  });
+  t.style.display = "block"; wake();
+  if (!acts || acts.length < 2) setTimeout(function(){ t.style.display = "none"; }, 6000);
+}
+
+/* ---------- start ---------- */
+$("pause").value = S.pause; $("qual").value = S.qual; $("orient").value = S.orient; $("camSize").value = S.camSize;
+$("mirrorCam").checked = !!S.mirrorCam; $("mirrorText").checked = !!S.mirrorText;
+render(); camLayout(); ui();
+if (location.hash === "#selftest") window.__lp = { get w(){ return wIdx; }, get words(){ return words.map(function(x){ return x.n; }); } };
+var rt; window.addEventListener("resize", function(){ clearTimeout(rt); rt = setTimeout(fit, 150); });
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
+if (location.protocol === "file:" || location.protocol === "https:" || location.hostname === "localhost") {
+  navigator.mediaDevices && navigator.mediaDevices.enumerateDevices && refreshDevices();
+}
+})();
+</script>
+</body>
+</html>
