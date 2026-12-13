@@ -1,7 +1,7 @@
 {
   "fromRevId": "1389993007",
-  "toRevId": "1390965714",
-  "generatedAt": "2026-12-12T07:42:33.039Z",
+  "toRevId": "1391204208",
+  "generatedAt": "2026-12-13T13:24:20.867Z",
   "changes": [
     {
       "sn": "B1080",
@@ -15,6 +15,16 @@
     },
     {
       "sn": "B1081",
+      "kind": "changed",
+      "fields": {
+        "status": {
+          "from": "Active",
+          "to": "Active, launch assigned"
+        }
+      }
+    },
+    {
+      "sn": "B1093",
       "kind": "changed",
       "fields": {
         "status": {
