@@ -1,7 +1,7 @@
 {
   "fromRevId": "1389993007",
-  "toRevId": "1391407191",
-  "generatedAt": "2026-12-14T05:02:44.796Z",
+  "toRevId": "1391452746",
+  "generatedAt": "2026-12-14T22:31:59.488Z",
   "changes": [
     {
       "sn": "B1080",
@@ -77,9 +77,17 @@
       "sn": "B1103",
       "kind": "changed",
       "fields": {
-        "status": {
-          "from": "Active",
-          "to": "Active, launch assigned"
+        "description": {
+          "from": "7 flights, last USSF-627, Nov 12, OCISLY",
+          "to": "8 flights, last USSF-321, Dec 14, OCISLY"
+        },
+        "flights": {
+          "from": 7,
+          "to": 8
+        },
+        "last": {
+          "from": "2026-11-12",
+          "to": "2026-12-14"
         }
       }
     }
