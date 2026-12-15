@@ -1,0 +1,16 @@
+{
+  "name": "Drive Index",
+  "short_name": "Drive Index",
+  "description": "Master index of a Google Drive, read live with the owner's Google sign-in.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#D6D0C8",
+  "theme_color": "#274668",
+  "icons": [
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}

@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="only light">
+<meta name="theme-color" content="#274668">
+<title>Drive Index</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="icon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<style>
+:root{color-scheme:light;--bg:light-dark(#f4f2ee,#0b0c0e);--panel:light-dark(#ffffff,#15171a);--ink:light-dark(#1d2126,#eef0f2);--sub:light-dark(#4c525a,#aab1b9);--line:light-dark(#d6d0c8,#2c3036);--amber:light-dark(#9a5a10,#e39a2d);--link:light-dark(#1f4e8c,#8fbaf0);--folder:light-dark(#dfe8f3,#1d3350);--keep:light-dark(#dcefe2,#173826);--rm:light-dark(#f6e0da,#4a1d16);--check:light-dark(#f4ead6,#4a3410)}
+:root,:root[data-theme=light],:root[data-theme=dark]{color-scheme:light}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.45 Roboto,system-ui,sans-serif;overflow-x:clip}
+header{padding:16px 14px 6px;border-bottom:3px solid var(--amber)}
+h1{font-size:30px;line-height:1.1;margin:0 0 4px}
+header p{margin:0;color:var(--sub);font-size:15px}
+nav{display:flex;gap:8px;overflow-x:auto;padding:10px 14px;position:sticky;top:0;background:var(--bg);z-index:5;border-bottom:1px solid var(--line)}
+nav a{flex:none;padding:10px 14px;border:1px solid var(--line);border-radius:22px;color:var(--ink);text-decoration:none;font-size:16px;min-height:44px;display:flex;align-items:center}
+nav a.on{background:var(--amber);border-color:var(--amber);color:#111;font-weight:600}
+main{padding:12px 14px 40px;max-width:1240px;margin:0 auto}
+.find{display:flex;gap:8px;margin:4px 0 10px}
+.find input{flex:1;font-size:17px;padding:10px 12px;border:1px solid var(--amber);border-radius:6px;background:var(--panel);color:var(--ink);min-height:48px}
+.find button,.more{font-size:17px;padding:10px 16px;border:1px solid var(--ink);background:var(--panel);color:var(--ink);border-radius:6px;min-height:48px}
+.hint{color:var(--sub);font-size:15px;margin:0 0 8px}
+.box{overflow:auto;max-height:72vh;border:1px solid var(--line);border-radius:8px;background:var(--panel);-webkit-overflow-scrolling:touch}
+table{border-collapse:separate;border-spacing:0;font-size:16px}
+th,td{padding:10px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top;min-width:120px;max-width:260px}
+th{position:sticky;top:0;background:var(--panel);z-index:2;font-size:14px;letter-spacing:.02em;white-space:nowrap;border-bottom:2px solid var(--amber)}
+td.wide{min-width:240px;max-width:340px}
+th:first-child,td:first-child{position:sticky;left:0;z-index:1;background:var(--panel);width:42vw;min-width:150px;max-width:220px;border-right:2px solid var(--amber);overflow-wrap:anywhere}
+th:first-child{z-index:3}
+td a{color:var(--link);text-decoration:underline;overflow-wrap:anywhere}
+tr.folder td{background:var(--folder)}
+tr.keep td{background:var(--keep)}tr.rm td{background:var(--rm)}tr.chk td{background:var(--check)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:15px;margin:0 0 8px;color:var(--sub)}
+.legend span::before{content:"";display:inline-block;width:14px;height:14px;border-radius:3px;margin-right:6px;vertical-align:-2px;background:var(--c);border:1px solid var(--line)}
+.more{display:block;margin:10px auto 0}
+.count{font-size:15px;color:var(--sub);margin:8px 0 0}
+.dash h2{font-size:22px;margin:22px 0 8px;padding-bottom:4px;border-bottom:2px solid var(--amber)}
+.dash .stat{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:4px 14px;padding:8px 0;border-bottom:1px solid var(--line)}
+.dash .stat b{font-size:19px;text-align:right}
+.dash .stat i{font-style:normal;color:var(--sub);text-align:right}
+.dash p{color:var(--sub);font-size:15px}
+.dash ul{padding-left:20px;margin:6px 0}.dash li{padding:5px 0}
+.dash a{color:var(--link)}
+.big{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:8px 0}
+.big div{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px}
+.big b{display:block;font-size:30px;line-height:1.1;color:var(--amber)}
+.big span{font-size:14px;color:var(--sub)}
+:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+header{position:relative}header h1{padding-right:96px}#refresh{position:absolute;right:14px;top:12px;font-size:15px;padding:8px 12px;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:6px;min-height:44px}
+</style>
+</head>
+<body>
+<header><h1>Drive master index</h1><p id="sub">Loading…</p><button id="refresh" type="button">Refresh</button></header>
+<nav id="nav"></nav>
+<main id="main"></main>
+<script src="config.js"></script>
+<script src="https://accounts.google.com/gsi/client" async></script>
+<script>
+if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(()=>{})}
+</script>
+<script>
+{
+const T=[
+ {id:'dashboard',label:'Dashboard',src:'Dashboard'},
+ {id:'index',label:'Master index',src:'Master index',wide:[2]},
+ {id:'dup-files',label:'Duplicate files',src:'Duplicate files',wide:[4,7],row:r=>cls(r[2])},
+ {id:'dup-folders',label:'Duplicate folders',src:'Duplicate folders',wide:[3,4],row:r=>cls(r[2])},
+ {id:'mp3-wav',label:'MP3 vs WAV',src:'MP3 vs WAV',wide:[5,6],row:()=>'chk'},
+ {id:'restricted',label:'Restricted folders',src:'Restricted folders',wide:[1]}
+];
+const PAGE=150;
+let D=null,cur=null,shown=PAGE,q='';
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const txt=c=>Array.isArray(c)?c[0]:(c??'');
+const okUrl=u=>/^https:\/\/(drive|docs|script)\.google\.com\//.test(u);
+const cell=c=>Array.isArray(c)&&okUrl(c[1])?`<a href="${esc(c[1])}" target="_blank" rel="noopener">${esc(c[0])}</a>`:esc(txt(c));
+function cls(s){s=String(txt(s)).toLowerCase();if(s.startsWith('keep'))return 'keep';if(s.includes('remove'))return 'rm';if(s)return 'chk';return ''}
+const nav=document.getElementById('nav'),main=document.getElementById('main');
+nav.innerHTML=T.map(t=>`<a href="#${t.id}" id="n-${t.id}">${t.label}</a>`).join('');
+function route(){if(!D)return;const id=(location.hash||'#dashboard').slice(1);const t=T.find(x=>x.id===id)||T[0];cur=t;shown=PAGE;q='';T.forEach(x=>document.getElementById('n-'+x.id).classList.toggle('on',x===t));render(true)}
+function dash(){
+ const rows=D['Dashboard'];let h='',open=false,inList=false;
+ const close=()=>{if(inList){h+='</ul>';inList=false}};
+ const get=l=>{const r=rows.find(r=>txt(r[0])===l);return r?txt(r[1]):''};
+ h+=`<div class="big"><div><b>${esc(get('Folders'))}</b><span>folders</span></div><div><b>${esc(get('Files'))}</b><span>files</span></div><div><b>${esc(get('Extra copies likely safe to remove'))}</b><span>extra copies</span></div></div>`;
+ for(const r of rows.slice(1)){
+  const c=r.filter(x=>txt(x)!=='');
+  if(!c.length)continue;
+  if(c.length===1){
+   const v=c[0],s=txt(v);
+   if(Array.isArray(v)){if(!inList){h+='<ul>';inList=true}h+=`<li>${cell(v)}</li>`;continue}
+   close();
+   if(s.length<40)h+=`<h2>${esc(s)}</h2>`;else h+=`<p>${esc(s)}</p>`;
+  }else{
+   close();
+   if(txt(c[0])==='Type'){continue}
+   h+=`<div class="stat"><span>${cell(c[0])}</span><b>${esc(txt(c[1]))}</b><i>${c[2]!==undefined?esc(txt(c[2]))+(rows.indexOf(r)<25?' GB':''):''}</i></div>`;
+  }
+ }
+ close();
+ return `<div class="dash">${D.live?`<p><b>${esc(D.live)}</b></p>`:''}${D.sheetNote?`<p>${esc(D.sheetNote)}</p>`:''}${h}</div>`;
+}
+function render(fresh){
+ if(!D)return;
+ if(cur.id==='dashboard'){main.innerHTML=dash();return}
+ const all=D[cur.src];const head=all[0];
+ let rows=all.slice(1);
+ if(q){const k=q.toLowerCase();rows=rows.filter(r=>r.some(c=>String(txt(c)).toLowerCase().includes(k)))}
+ const part=rows.slice(0,shown);
+ const legend=cur.row?`<div class="legend"><span style="--c:var(--keep)">Keep</span><span style="--c:var(--rm)">Likely safe to remove</span><span style="--c:var(--check)">Check by hand</span></div>`:(cur.id==='index'?`<div class="legend"><span style="--c:var(--folder)">Folder</span><span style="--c:var(--panel)">File</span></div>`:'');
+ const body=part.map(r=>{let c=cur.row?cur.row(r):(txt(r[1])==='Folder'?'folder':'');return `<tr class="${c}">${head.map((_,i)=>`<td${(cur.wide||[]).includes(i)?' class="wide"':''}>${cell(r[i])}</td>`).join('')}</tr>`}).join('');
+ const table=`<table><thead><tr>${head.map(x=>`<th>${esc(txt(x))}</th>`).join('')}</tr></thead><tbody>${body}</tbody></table>`;
+ if(fresh){
+  main.innerHTML=`<form class="find" id="f"><input id="q" type="search" placeholder="Find by name or folder" autocomplete="off"><button type="submit">Go</button><button type="button" id="clr">Clear</button></form><p class="hint">Swipe the list left and right. The ${esc(txt(head[0]))} column stays put and the rest slide under it.</p>${legend}<div class="box" id="box"></div><p class="count" id="count"></p><div id="morewrap"></div>`;
+  document.getElementById('f').addEventListener('submit',e=>{e.preventDefault();q=document.getElementById('q').value.trim();shown=PAGE;render(false);document.getElementById('box').scrollTo(0,0)});
+  document.getElementById('clr').addEventListener('click',()=>{document.getElementById('q').value='';q='';shown=PAGE;render(false)});
+ }
+ document.getElementById('box').innerHTML=table;
+ document.getElementById('count').textContent=`Showing ${part.length.toLocaleString()} of ${rows.length.toLocaleString()}${q?' matches':''}`;
+ document.getElementById('morewrap').innerHTML=rows.length>shown?`<button class="more" id="more" type="button">Show ${Math.min(PAGE,rows.length-shown)} more</button>`:'';
+ const m=document.getElementById('more');if(m)m.addEventListener('click',()=>{shown+=PAGE;render(false)});
+}
+window.addEventListener('hashchange',route);
+const sub=document.getElementById('sub');
+const say=s=>{sub.textContent=s};
+const SHEET='15dxXcKXb_TjsrNO97ONvCZtUte_9BdxvlA3J0LDjJ9M';
+function kind(f){
+ const m=f.mimeType||'',e=(String(f.name||'').match(/\.([a-z0-9]+)$/i)||['',''])[1].toLowerCase();
+ if(m==='application/vnd.google-apps.folder')return 'Folder';
+ if(m==='application/vnd.google-apps.document')return 'Google Doc';
+ if(m==='application/vnd.google-apps.spreadsheet')return 'Google Sheet';
+ if(m.startsWith('application/vnd.google-apps.'))return 'Other Google file';
+ if(e==='wav')return 'Audio (WAV)';if(e==='mp3')return 'Audio (MP3)';
+ if(m.startsWith('audio/'))return 'Audio (other)';
+ if(m.startsWith('image/'))return 'Image';if(m.startsWith('video/'))return 'Video';
+ if(e==='pdf')return 'PDF';if(e==='doc'||e==='docx')return 'Word document';
+ if(e==='txt'||e==='md')return 'Text or Markdown';if(e==='zip')return 'Archive (zip)';
+ if(['json','js','py','html','htm','css','csv','ts','tsx','jsx','xml','yaml','yml','sh','toml','ini','glsl','swift','kt','java','c','cpp','h','sql','ipynb'].includes(e))return 'Code or data';
+ return 'Other';
+}
+function link(f){
+ const id=String(f.id||'');if(!/^[\w-]+$/.test(id))return null;
+ if(f.mimeType==='application/vnd.google-apps.folder')return 'https://drive.google.com/drive/folders/'+id;
+ const v=String(f.webViewLink||'').split('?')[0];
+ return okUrl(v)?v:'https://drive.google.com/file/d/'+id+'/view';
+}
+
+const fmtDate=s=>{const d=new Date(s);return isNaN(d)?'':d.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})};
+const idOf=u=>{const m=String(u||'').match(/(?:\/d\/|\/folders\/)([\w-]+)/);return m?m[1]:''};
+function rowsOf(sheet,i){const d=(sheet.data||[])[i]||{};return (d.rowData||[]).map(r=>(r.values||[]).map(v=>v.hyperlink?[v.formattedValue||'',v.hyperlink]:(v.formattedValue||'')))}
+function share(f){const p=f.permissionIds||[];if(p.includes('anyone'))return 'Public';if(p.includes('anyoneWithLink'))return 'Anyone with link';return 'Restricted'}
+const HEAD={'Master index':['Name','Type','Folder path','Size (MB)','Last modified','Sharing','Status']};
+const CID=(window.DRIVE_INDEX_CONFIG||{}).clientId||'';
+const SCOPES='https://www.googleapis.com/auth/drive.metadata.readonly https://www.googleapis.com/auth/spreadsheets.readonly';
+let token='',tokenExp=0,tc=null,waiters=[];
+function getToken(prompt){
+ return new Promise((res,rej)=>{
+  if(token&&Date.now()<tokenExp-60000)return res(token);
+  waiters.push({res,rej});
+  if(waiters.length>1)return;
+  tc.requestAccessToken({prompt:prompt||''});
+ });
+}
+async function api(url){
+ let t=await getToken();
+ let r=await fetch(url,{headers:{Authorization:'Bearer '+t}});
+ if(r.status===401){token='';t=await getToken();r=await fetch(url,{headers:{Authorization:'Bearer '+t}})}
+ if(!r.ok){const e=new Error('Google said '+r.status);e.code=r.status;throw e}
+ return r.json();
+}
+function signinScreen(msg){
+ main.innerHTML=`<div class="dash"><p>${esc(msg)}</p><button class="more" id="signin" type="button">Sign in with Google</button></div>`;
+ document.getElementById('signin').addEventListener('click',()=>{token='';getToken('consent').then(load).catch(()=>{})});
+}
+let loading=false;
+async function load(){
+ if(loading)return;loading=true;
+ D={'Master index':[HEAD['Master index']]};
+ for(const t of ['Dashboard','Duplicate files','Duplicate folders','MP3 vs WAV','Restricted folders'])D[t]=[['Not loaded']];
+ try{try{localStorage.setItem('di-signed','1')}catch(e){}
+  say('Reading your Drive…');
+  const tabs=['Dashboard','Duplicate files','Duplicate folders','MP3 vs WAV','Restricted folders'];
+  const status={};
+  try{
+   const ranges=["Dashboard!A1:C200","'Duplicate files'!A1:H3000","'Duplicate folders'!A1:G1000","'MP3 vs WAV'!A1:G1000","'Restricted folders'!A1:D1000","'Master index'!A1:A6000","'Master index'!G1:G6000"];
+   const ss=await api('https://sheets.googleapis.com/v4/spreadsheets/'+SHEET+'?includeGridData=true&fields='+encodeURIComponent('sheets(properties.title,data.rowData.values(formattedValue,hyperlink))')+'&'+ranges.map(r=>'ranges='+encodeURIComponent(r)).join('&'));
+   for(const s of (ss.sheets||[])){
+    const t=s.properties&&s.properties.title;
+    if(tabs.includes(t)){const r=rowsOf(s,0);if(r.length)D[t]=r}
+    if(t==='Master index'){const a=rowsOf(s,0),g=rowsOf(s,1);a.forEach((r,i)=>{const id=idOf(Array.isArray(r[0])?r[0][1]:'');const v=g[i]&&g[i][0];if(id&&v)status[id]=txt(v)})}
+   }
+  }catch(e){D.sheetNote='The duplicate tabs and Status are empty because the index Sheet couldn’t be read.'}
+  let files=[],tok='',n=0;
+  const fields='nextPageToken,files(id,name,mimeType,parents,size,modifiedTime,webViewLink,permissionIds)';
+  do{
+   const p=await api('https://www.googleapis.com/drive/v3/files?pageSize=1000&q='+encodeURIComponent("'me' in owners and trashed = false")+'&fields='+encodeURIComponent(fields)+(tok?'&pageToken='+encodeURIComponent(tok):''));
+   files=files.concat(p.files||[]);tok=p.nextPageToken||'';n++;
+   say('Reading your Drive: '+files.length.toLocaleString()+' items so far…');
+  }while(tok&&n<40);
+  const byId={};files.forEach(f=>byId[f.id]=f);
+  const pc={};
+  const par=f=>(f.parents||[])[0]||'';
+  const path=id=>{if(!id||!byId[id])return 'My Drive';if(pc[id])return pc[id];let parts=[],x=id,guard=0;while(x&&byId[x]&&guard++<60){parts.unshift(byId[x].name);x=par(byId[x])}return pc[id]='My Drive > '+parts.join(' > ')};
+  const rows=files.map(f=>{const k=kind(f),l=link(f),sz=f.size&&k!=='Folder'?(Number(f.size)/1048576).toFixed(2):'';return [l?[String(f.name||''),l]:String(f.name||''),k,path(par(f)),sz,fmtDate(f.modifiedTime),share(f),status[f.id]||'']});
+  rows.sort((a,b)=>a[2].localeCompare(b[2])||txt(a[0]).localeCompare(txt(b[0])));
+  D['Master index']=D['Master index'].concat(rows);
+  const nf=rows.filter(r=>r[1]==='Folder').length;
+  if(D.sheetNote)D['Dashboard']=[['Drive dashboard'],['Folders',nf.toLocaleString()],['Files',(rows.length-nf).toLocaleString()]];
+  D.live=`Live from your Drive just now: ${nf.toLocaleString()} folders and ${(rows.length-nf).toLocaleString()} files.`;
+  say('Live from your Drive, read at '+new Date().toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})+'. Tap any name to open it in Drive.');
+  route();
+ }catch(e){
+  D=null;signinScreen('I couldn’t read your Drive'+(e&&e.code?' (Google said '+e.code+')':'')+'. Sign in again to retry.');say('Not connected');
+ }finally{loading=false}
+}
+function start(){
+ if(!CID){say('Setup isn’t finished');main.innerHTML='<div class="dash"><p>This app still needs its Google sign-in ID in config.js.</p></div>';return}
+ if(!(window.google&&google.accounts&&google.accounts.oauth2)){say('Loading Google sign-in…');setTimeout(start,300);return}
+ tc=google.accounts.oauth2.initTokenClient({client_id:CID,scope:SCOPES,callback:r=>{const w=waiters;waiters=[];if(r&&r.access_token){token=r.access_token;tokenExp=Date.now()+(Number(r.expires_in)||3600)*1000;w.forEach(x=>x.res(token))}else{w.forEach(x=>x.rej(new Error('no token')))}},error_callback:e=>{const w=waiters;waiters=[];w.forEach(x=>x.rej(e));signinScreen('Sign in with your Google account to load your Drive index.');say('Not connected')}});
+ let was=false;try{was=localStorage.getItem('di-signed')==='1'}catch(e){}
+ say('Not connected');
+ signinScreen(was?'Tap to reconnect to your Drive.':'Sign in with your Google account to load your Drive index. Nothing leaves your phone except the request to Google.');
+}
+document.getElementById('refresh').addEventListener('click',()=>{if(tc)load()});
+start();
+}
+</script>
+</body>
+</html>
