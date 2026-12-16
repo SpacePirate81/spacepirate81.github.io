@@ -171,15 +171,20 @@ function getToken(prompt){
  });
 }
 async function api(url){
- let t=await getToken();
- let r=await fetch(url,{headers:{Authorization:'Bearer '+t}});
- if(r.status===401){token='';LS.del('di-tok');t=await getToken();r=await fetch(url,{headers:{Authorization:'Bearer '+t}})}
+ let t=await getToken(),r=null;
+ for(let i=0;i<4;i++){
+  try{r=await fetch(url,{headers:{Authorization:'Bearer '+t}})}catch(e){r=null}
+  if(r&&r.status===401&&i===0){token='';LS.del('di-tok');t=await getToken();continue}
+  if(r&&!([429,500,502,503,504].includes(r.status)||(r.status===403&&i===0)))break;
+  if(i<3)await new Promise(x=>setTimeout(x,1000*Math.pow(2,i)));
+ }
+ if(!r){const e=new Error('No connection');e.code='no connection';throw e}
  if(!r.ok){const e=new Error('Google said '+r.status);e.code=r.status;throw e}
  return r.json();
 }
 function signinScreen(msg){
  main.innerHTML=`<div class="dash"><p>${esc(msg)}</p><button class="more" id="signin" type="button">Sign in with Google</button></div>`;
- document.getElementById('signin').addEventListener('click',()=>{token='';LS.del('di-tok');getToken(LS.get('di-signed')==='1'?'':'consent').then(load).catch(()=>{})});
+ document.getElementById('signin').addEventListener('click',()=>{if(loading)return;token='';LS.del('di-tok');getToken(LS.get('di-signed')==='1'?'':'consent').then(load).catch(()=>{})});
 }
 let loading=false;
 async function load(){
