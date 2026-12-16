@@ -184,10 +184,11 @@ function signinScreen(msg){
 let loading=false;
 async function load(){
  if(loading)return;loading=true;
- D={'Master index':[HEAD['Master index']]};
- for(const t of ['Dashboard','Duplicate files','Duplicate folders','MP3 vs WAV','Restricted folders'])D[t]=[['Not loaded']];
+ const N={'Master index':[HEAD['Master index']]};
+ for(const t of ['Dashboard','Duplicate files','Duplicate folders','MP3 vs WAV','Restricted folders'])N[t]=[['Not loaded']];
  try{try{localStorage.setItem('di-signed','1')}catch(e){}
   say('Reading your Drive…');
+  if(document.getElementById('signin')||!D)main.innerHTML='<div class="dash"><p>Signed in. Reading your Drive now. This takes a minute for a big Drive.</p></div>';
   const tabs=['Dashboard','Duplicate files','Duplicate folders','MP3 vs WAV','Restricted folders'];
   const status={};
   try{
@@ -195,10 +196,10 @@ async function load(){
    const ss=await api('https://sheets.googleapis.com/v4/spreadsheets/'+SHEET+'?includeGridData=true&fields='+encodeURIComponent('sheets(properties.title,data.rowData.values(formattedValue,hyperlink))')+'&'+ranges.map(r=>'ranges='+encodeURIComponent(r)).join('&'));
    for(const s of (ss.sheets||[])){
     const t=s.properties&&s.properties.title;
-    if(tabs.includes(t)){const r=rowsOf(s,0);if(r.length)D[t]=r}
+    if(tabs.includes(t)){const r=rowsOf(s,0);if(r.length)N[t]=r}
     if(t==='Master index'){const a=rowsOf(s,0),g=rowsOf(s,1);a.forEach((r,i)=>{const id=idOf(Array.isArray(r[0])?r[0][1]:'');const v=g[i]&&g[i][0];if(id&&v)status[id]=txt(v)})}
    }
-  }catch(e){D.sheetNote='The duplicate tabs and Status are empty because the index Sheet couldn’t be read.'}
+  }catch(e){N.sheetNote='The duplicate tabs and Status are empty because the index Sheet couldn’t be read.'}
   let files=[],tok='',n=0;
   const fields='nextPageToken,files(id,name,mimeType,parents,size,modifiedTime,webViewLink,permissionIds)';
   do{
@@ -212,14 +213,14 @@ async function load(){
   const path=id=>{if(!id||!byId[id])return 'My Drive';if(pc[id])return pc[id];let parts=[],x=id,guard=0;while(x&&byId[x]&&guard++<60){parts.unshift(byId[x].name);x=par(byId[x])}return pc[id]='My Drive > '+parts.join(' > ')};
   const rows=files.map(f=>{const k=kind(f),l=link(f),sz=f.size&&k!=='Folder'?(Number(f.size)/1048576).toFixed(2):'';return [l?[String(f.name||''),l]:String(f.name||''),k,path(par(f)),sz,fmtDate(f.modifiedTime),share(f),status[f.id]||'']});
   rows.sort((a,b)=>a[2].localeCompare(b[2])||txt(a[0]).localeCompare(txt(b[0])));
-  D['Master index']=D['Master index'].concat(rows);
+  N['Master index']=N['Master index'].concat(rows);
   const nf=rows.filter(r=>r[1]==='Folder').length;
-  if(D.sheetNote)D['Dashboard']=[['Drive dashboard'],['Folders',nf.toLocaleString()],['Files',(rows.length-nf).toLocaleString()]];
-  D.live=`Live from your Drive just now: ${nf.toLocaleString()} folders and ${(rows.length-nf).toLocaleString()} files.`;
+  if(N.sheetNote)N['Dashboard']=[['Drive dashboard'],['Folders',nf.toLocaleString()],['Files',(rows.length-nf).toLocaleString()]];
+  N.live=`Live from your Drive just now: ${nf.toLocaleString()} folders and ${(rows.length-nf).toLocaleString()} files.`;
   say('Live from your Drive, read at '+new Date().toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})+'. Tap any name to open it in Drive.');
   if(!LS.get('di-email')){try{const a=await api('https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)');if(a&&a.user&&a.user.emailAddress)LS.set('di-email',a.user.emailAddress)}catch(e){}}
-  LS.set('di-data',JSON.stringify({at:Date.now(),D}));
-  route();
+  LS.set('di-data',JSON.stringify({at:Date.now(),D:N}));
+  D=N;route();
  }catch(e){
   if(showSaved())return;
   D=null;signinScreen('I couldn’t read your Drive'+(e&&e.code?' (Google said '+e.code+')':'')+'. Sign in again to retry.');say('Not connected');
