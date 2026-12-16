@@ -182,7 +182,7 @@ async function api(url){
  if(!r.ok){const e=new Error('Google said '+r.status);e.code=r.status;throw e}
  return r.json();
 }
-const VER='Dec 16, 10:45 PM';
+const VER='Dec 15, 10:45 PM ET';
 function diag(){
  let st='none';
  try{localStorage.setItem('di-probe','1');localStorage.removeItem('di-probe')}catch(e){return 'storage blocked'}
