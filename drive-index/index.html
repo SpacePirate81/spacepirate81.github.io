@@ -182,9 +182,17 @@ async function api(url){
  if(!r.ok){const e=new Error('Google said '+r.status);e.code=r.status;throw e}
  return r.json();
 }
+const VER='Dec 16, 10:45 PM';
+function diag(){
+ let st='none';
+ try{localStorage.setItem('di-probe','1');localStorage.removeItem('di-probe')}catch(e){return 'storage blocked'}
+ try{const o=JSON.parse(LS.get('di-tok')||'null');if(o&&o.e)st=Date.now()<o.e?'valid until '+new Date(o.e).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}):'expired '+new Date(o.e).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})}catch(e){}
+ return 'saved sign-in: '+st+(LS.get('di-data')?', saved index: yes':', saved index: none')+(lastErr?', last Google reply: '+lastErr:'');
+}
+let lastErr='';
 function signinScreen(msg){
- main.innerHTML=`<div class="dash"><p>${esc(msg)}</p><button class="more" id="signin" type="button">Sign in with Google</button></div>`;
- document.getElementById('signin').addEventListener('click',()=>{if(loading)return;token='';LS.del('di-tok');getToken(LS.get('di-signed')==='1'?'':'consent').then(load).catch(()=>{})});
+ main.innerHTML=`<div class="dash"><p>${esc(msg)}</p><button class="more" id="signin" type="button">Sign in with Google</button><p style="font-size:13px;opacity:.7;margin-top:28px">Version ${esc(VER)} · ${esc(diag())}</p></div>`;
+ document.getElementById('signin').addEventListener('click',()=>{if(loading)return;token='';LS.del('di-tok');getToken(LS.get('di-signed')==='1'?'':'consent').then(load).catch(()=>{if(!loading)signinScreen('Google didn’t finish the sign-in. Tap to try again.')})});
 }
 let loading=false;
 async function load(){
@@ -238,7 +246,7 @@ function showSaved(){
 function start(){
  if(!CID){say('Setup isn’t finished');main.innerHTML='<div class="dash"><p>This app still needs its Google sign-in ID in config.js.</p></div>';return}
  if(!(window.google&&google.accounts&&google.accounts.oauth2)){say('Loading Google sign-in…');setTimeout(start,300);return}
- tc=google.accounts.oauth2.initTokenClient({client_id:CID,scope:SCOPES,callback:r=>{const w=waiters;waiters=[];if(r&&r.access_token){token=r.access_token;tokenExp=Date.now()+(Number(r.expires_in)||3600)*1000;LS.set('di-tok',JSON.stringify({t:token,e:tokenExp}));w.forEach(x=>x.res(token))}else{w.forEach(x=>x.rej(new Error('no token')))}},error_callback:e=>{const w=waiters;waiters=[];w.forEach(x=>x.rej(e));signinScreen('Sign in with your Google account to load your Drive index.');say('Not connected')}});
+ tc=google.accounts.oauth2.initTokenClient({client_id:CID,scope:SCOPES,callback:r=>{const w=waiters;waiters=[];if(r&&r.access_token){token=r.access_token;tokenExp=Date.now()+(Number(r.expires_in)||3600)*1000;LS.set('di-tok',JSON.stringify({t:token,e:tokenExp}));w.forEach(x=>x.res(token))}else{lastErr=String((r&&(r.error||r.error_description))||'no token');w.forEach(x=>x.rej(new Error('no token')))}},error_callback:e=>{lastErr=String((e&&(e.type||e.message))||'error');const w=waiters;waiters=[];w.forEach(x=>x.rej(e));signinScreen('Sign in with your Google account to load your Drive index.');say('Not connected')}});
  if(token&&Date.now()<tokenExp-60000){load();return}
  if(showSaved())return;
  let was=LS.get('di-signed')==='1';
