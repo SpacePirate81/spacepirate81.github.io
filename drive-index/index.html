@@ -104,7 +104,7 @@ function dash(){
   }
  }
  close();
- return `<div class="dash">${D.live?`<p><b>${esc(D.live)}</b></p>`:''}${D.sheetNote?`<p>${esc(D.sheetNote)}</p>`:''}${h}</div>`;
+ return `<div class="dash">${D.live?`<p><b>${esc(D.live)}</b></p>`:''}${D.sheetNote?`<p>${esc(D.sheetNote)}</p>`:''}${D.savedNote?`<p>${esc(D.savedNote)}</p>`:''}${h}</div>`;
 }
 function render(fresh){
  if(!D)return;
@@ -155,9 +155,9 @@ const fmtDate=s=>{const d=new Date(s);return isNaN(d)?'':d.toLocaleDateString('e
 const idOf=u=>{const m=String(u||'').match(/(?:\/d\/|\/folders\/)([\w-]+)/);return m?m[1]:''};
 function rowsOf(sheet,i){const d=(sheet.data||[])[i]||{};return (d.rowData||[]).map(r=>(r.values||[]).map(v=>v.hyperlink?[v.formattedValue||'',v.hyperlink]:(v.formattedValue||'')))}
 function share(f){const p=f.permissionIds||[];if(p.includes('anyone'))return 'Public';if(p.includes('anyoneWithLink'))return 'Anyone with link';return 'Restricted'}
-const HEAD={'Master index':['Name','Type','Folder path','Size (MB)','Last modified','Sharing','Status']};
+const HEAD={'Master index':['Name','Type','Folder path','Size (MB)','Last modified','Sharing']};
 const CID=(window.DRIVE_INDEX_CONFIG||{}).clientId||'';
-const SCOPES='https://www.googleapis.com/auth/drive.metadata.readonly https://www.googleapis.com/auth/spreadsheets.readonly';
+const SCOPES='https://www.googleapis.com/auth/drive.metadata.readonly';
 let token='',tokenExp=0,tc=null,waiters=[];
 const LS={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch(e){return false}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
 try{const o=JSON.parse(LS.get('di-tok')||'null');if(o&&o.t&&Date.now()<o.e-60000){token=o.t;tokenExp=o.e}}catch(e){}
@@ -182,7 +182,7 @@ async function api(url){
  if(!r.ok){const e=new Error('Google said '+r.status);e.code=r.status;throw e}
  return r.json();
 }
-const VER='Dec 15, 10:45 PM ET';
+const VER='Dec 15, 11:05 PM ET';
 function diag(){
  let st='none';
  try{localStorage.setItem('di-probe','1');localStorage.removeItem('di-probe')}catch(e){return 'storage blocked'}
@@ -195,26 +195,107 @@ function signinScreen(msg){
  document.getElementById('signin').addEventListener('click',()=>{if(loading)return;token='';LS.del('di-tok');getToken(LS.get('di-signed')==='1'?'':'consent').then(load).catch(()=>{if(!loading)signinScreen('Google didn’t finish the sign-in. Tap to try again.')})});
 }
 let loading=false;
+const MB=b=>(Number(b||0)/1048576).toFixed(2);
+const nameCell=f=>{const l=link(f);return l?[String(f.name||''),l]:String(f.name||'')};
+function songKey(n){
+ let s=String(n||'').replace(/\.[a-z0-9]+$/i,'').toLowerCase();
+ s=s.replace(/\([^)]*\)|\[[^\]]*\]/g,' ');
+ if(s.includes(' - '))s=s.slice(s.lastIndexOf(' - ')+3);
+ s=s.replace(/[^a-z0-9 ]+/g,' ').replace(/\s+/g,' ').trim();
+ let w=s.split(' ');
+ while(w.length>1&&['st','f','accompaniment','acc','track','instrumental','demo','final','mix','master','copy'].includes(w[w.length-1]))w.pop();
+ return w.join(' ');
+}
+function compute(files,byId,path,par,capped){
+ const isFolder=f=>f.mimeType==='application/vnd.google-apps.folder';
+ const isWav=f=>/\.wav$/i.test(f.name||'');
+ const folders=files.filter(isFolder),plain=files.filter(f=>!isFolder(f));
+ const fpath=f=>path(par(f));
+ const depth=f=>fpath(f).split(' > ').length;
+ const backupish=f=>/backup|conflict|copy|old|archive|trash|_bak|-bak/i.test(fpath(f));
+ const keepOrder=(a,b)=>(isWav(b)-isWav(a))||(backupish(a)-backupish(b))||(depth(a)-depth(b))||String(a.createdTime||a.modifiedTime||'').localeCompare(String(b.createdTime||b.modifiedTime||''));
+ // identical files by Google's fingerprint
+ const byMd5={};plain.forEach(f=>{if(f.md5Checksum&&Number(f.size)>0)(byMd5[f.md5Checksum]=byMd5[f.md5Checksum]||[]).push(f)});
+ const sets=Object.values(byMd5).filter(g=>g.length>1);
+ sets.forEach(g=>g.sort(keepOrder));
+ sets.sort((a,b)=>String(a[0].name).localeCompare(String(b[0].name)));
+ const dupRows=[];let grp=0,extra=0,extraBytes=0,big=0;const inSet=new Set();
+ for(const g of sets){
+  grp++;const k=g[0];
+  g.forEach((f,i)=>{inSet.add(f.id);
+   const keep=i===0||isWav(f);
+   if(!keep){extra++;extraBytes+=Number(f.size||0);if(Number(f.size)>10485760)big++}
+   dupRows.push([nameCell(f),String(grp),keep?'Keep this copy':'Likely safe to remove','Proven identical',fpath(f),MB(f.size),fmtDate(f.modifiedTime),
+    i===0?'Copy you would keep: in a main folder, or the oldest copy':isWav(f)?'WAV files are always kept for Chart':'Matches the kept copy in '+fpath(k)+' byte for byte']);
+  });
+ }
+ // same name, contents not provable (Google files, or different sizes)
+ const byName={};plain.forEach(f=>{if(!inSet.has(f.id)){const key=String(f.name||'').toLowerCase()+'|'+f.mimeType;(byName[key]=byName[key]||[]).push(f)}});
+ let hand=0;
+ Object.values(byName).filter(g=>g.length>1).sort((a,b)=>String(a[0].name).localeCompare(String(b[0].name))).forEach(g=>{
+  grp++;g.sort(keepOrder);
+  g.forEach(f=>{hand++;dupRows.push([nameCell(f),String(grp),'Check by hand','Same name, contents differ or can’t be compared',fpath(f),f.size?MB(f.size):'',fmtDate(f.modifiedTime),'Open both and compare before removing anything'])});
+ });
+ // same-named folders, compared by what they hold
+ const kids={};files.forEach(f=>{const p=par(f);if(p)(kids[p]=kids[p]||[]).push(f)});
+ const sigCache={};
+ const sigs=id=>{if(sigCache[id])return sigCache[id];const out=new Set();sigCache[id]=out;
+  (kids[id]||[]).forEach(c=>{if(isFolder(c)){out.add('d:'+String(c.name).toLowerCase());sigs(c.id).forEach(s=>out.add(String(c.name).toLowerCase()+'/'+s))}else out.add('f:'+String(c.name).toLowerCase()+'|'+(c.md5Checksum||c.size||''))});
+  return out};
+ const fileCount=id=>{let n=0;(kids[id]||[]).forEach(c=>{n+=isFolder(c)?fileCount(c.id):1});return n};
+ const bytes=id=>{let n=0;(kids[id]||[]).forEach(c=>{n+=isFolder(c)?bytes(c.id):Number(c.size||0)});return n};
+ const fByName={};folders.forEach(f=>{const key=String(f.name||'').toLowerCase();(fByName[key]=fByName[key]||[]).push(f)});
+ const folderRows=[];let fg=0;
+ Object.values(fByName).filter(g=>g.length>1).sort((a,b)=>String(a[0].name).localeCompare(String(b[0].name))).forEach(g=>{
+  fg++;g.sort(keepOrder);
+  const S=g.map(f=>sigs(f.id));
+  let keptOne=false;
+  const info=g.map((f,i)=>{let u=0;S[i].forEach(s=>{if(!S.some((o,j)=>j!==i&&o.has(s)))u++});return {f,u,empty:S[i].size===0}});
+  info.forEach((x,i)=>{
+   let sug,why;
+   if(x.empty){sug='Empty: likely safe to remove';why='This folder is empty'}
+   else if(x.u>0){sug='Keep';why='Holds '+x.u+(x.u===1?' item':' items')+' the other copies don’t have';keptOne=true}
+   else if(!keptOne&&!info.some(y=>!y.empty&&y.u>0)&&info.findIndex(y=>!y.empty)===i){sug='Keep';why='Same contents as the other copies; this is the one in a main folder or the oldest';keptOne=true}
+   else{sug='Likely safe to remove';why='Everything in it is also in another copy'}
+   folderRows.push([nameCell(x.f),String(fg),sug,why,fpath(x.f),String(fileCount(x.f.id)),MB(bytes(x.f.id))]);
+  });
+ });
+ // MP3 with a WAV of the same song title
+ const wavBy={};plain.filter(isWav).forEach(f=>{const k=songKey(f.name);if(k)(wavBy[k]=wavBy[k]||[]).push(f)});
+ const mp3Rows=[];
+ plain.filter(f=>/\.mp3$/i.test(f.name||'')).forEach(f=>{const w=wavBy[songKey(f.name)];if(w)mp3Rows.push([nameCell(f),nameCell(w[0]),'MP3 is a candidate to remove',MB(f.size),MB(w[0].size),fpath(f),'Same song title as the WAV you keep for Chart. Matched by name; they can’t be compared by ear here'])});
+ mp3Rows.sort((a,b)=>txt(a[0]).localeCompare(txt(b[0])));
+ // restricted folders
+ const restricted=folders.filter(f=>share(f)==='Restricted').sort((a,b)=>fpath(a).localeCompare(fpath(b))||String(a.name).localeCompare(String(b.name)));
+ const resRows=restricted.map(f=>[nameCell(f),fpath(f),String(fileCount(f.id)),'Restricted']);
+ // dashboard
+ const types={};let total=0;
+ plain.forEach(f=>{const k=kind(f);types[k]=types[k]||[0,0];types[k][0]++;types[k][1]+=Number(f.size||0);total+=Number(f.size||0)});
+ const order=['Google Doc','Google Sheet','Other Google file','Image','Video','Audio (WAV)','Audio (MP3)','Audio (other)','PDF','Word document','Text or Markdown','Code or data','Archive (zip)','Other'];
+ const GB=b=>String(Math.round(b/1073741824*100)/100);
+ const when=new Date().toLocaleString('en-US',{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'});
+ const dash=[['Drive dashboard'],['Read live from your Drive on '+when+'. '+(capped?'The listing was cut short at 40,000 items.':'Every page of the Drive listing was read: '+files.length.toLocaleString()+' items.')],[],
+  ['Your Drive'],['Folders',folders.length.toLocaleString()],['Files',plain.length.toLocaleString()],['Total size (GB)',GB(total)],[],
+  ['By type'],['Type','Count','Size (GB)']];
+ order.forEach(k=>{if(types[k])dash.push([k,types[k][0].toLocaleString(),GB(types[k][1])])});
+ dash.push([],['Duplicates'],['Sets of identical files',sets.length.toLocaleString()],['Extra copies likely safe to remove',extra.toLocaleString()],['Space those copies take (MB)',String(Math.round(extraBytes/1048576))],['Big files (over 10 MB) that look copied',String(big)],['Files to check by hand',hand.toLocaleString()],['Same-named folder sets',String(fg)],['MP3s with a matching WAV',String(mp3Rows.length)],
+  ['Nothing has been moved or deleted. Suggestions are only suggestions, and WAVs are always marked Keep. Same size alone never counts as a copy: only files whose contents matched byte for byte, by Google’s own fingerprint, are marked identical.'],[],
+  ['Sharing'],['Restricted folders',restricted.length.toLocaleString()],['Folders shared by link',String(folders.filter(f=>share(f)!=='Restricted').length)],['Restricted top-level folders']);
+ restricted.filter(f=>!byId[par(f)]).forEach(f=>dash.push([nameCell(f)]));
+ return {'Dashboard':dash,
+  'Duplicate files':[['Name','Group','Suggestion','Match','Folder path','Size (MB)','Last modified','Why']].concat(dupRows),
+  'Duplicate folders':[['Folder','Group','Suggestion','Compared with the other copies','Folder path','Files inside','Size (MB)']].concat(folderRows),
+  'MP3 vs WAV':[['MP3','WAV with the same song title','Suggestion','MP3 size (MB)','WAV size (MB)','MP3 folder','Why']].concat(mp3Rows),
+  'Restricted folders':[['Folder','Folder path','Files inside','Sharing']].concat(resRows)};
+}
 async function load(){
  if(loading)return;loading=true;
  const N={'Master index':[HEAD['Master index']]};
- for(const t of ['Dashboard','Duplicate files','Duplicate folders','MP3 vs WAV','Restricted folders'])N[t]=[['Not loaded']];
- try{try{localStorage.setItem('di-signed','1')}catch(e){}
+ try{LS.set('di-signed','1');
   say('Reading your Drive…');
   if(document.getElementById('signin')||!D)main.innerHTML='<div class="dash"><p>Signed in. Reading your Drive now. This takes a minute for a big Drive.</p></div>';
-  const tabs=['Dashboard','Duplicate files','Duplicate folders','MP3 vs WAV','Restricted folders'];
-  const status={};
-  try{
-   const ranges=["Dashboard!A1:C200","'Duplicate files'!A1:H3000","'Duplicate folders'!A1:G1000","'MP3 vs WAV'!A1:G1000","'Restricted folders'!A1:D1000","'Master index'!A1:A6000","'Master index'!G1:G6000"];
-   const ss=await api('https://sheets.googleapis.com/v4/spreadsheets/'+SHEET+'?includeGridData=true&fields='+encodeURIComponent('sheets(properties.title,data.rowData.values(formattedValue,hyperlink))')+'&'+ranges.map(r=>'ranges='+encodeURIComponent(r)).join('&'));
-   for(const s of (ss.sheets||[])){
-    const t=s.properties&&s.properties.title;
-    if(tabs.includes(t)){const r=rowsOf(s,0);if(r.length)N[t]=r}
-    if(t==='Master index'){const a=rowsOf(s,0),g=rowsOf(s,1);a.forEach((r,i)=>{const id=idOf(Array.isArray(r[0])?r[0][1]:'');const v=g[i]&&g[i][0];if(id&&v)status[id]=txt(v)})}
-   }
-  }catch(e){N.sheetNote='The duplicate tabs and Status are empty because the index Sheet couldn’t be read'+(e&&e.code?' (Google said '+e.code+')':'')+'.'}
   let files=[],tok='',n=0;
-  const fields='nextPageToken,files(id,name,mimeType,parents,size,modifiedTime,webViewLink,permissionIds)';
+  const fields='nextPageToken,files(id,name,mimeType,parents,size,md5Checksum,createdTime,modifiedTime,webViewLink,permissionIds)';
   do{
    const p=await api('https://www.googleapis.com/drive/v3/files?pageSize=1000&q='+encodeURIComponent("'me' in owners and trashed = false")+'&fields='+encodeURIComponent(fields)+(tok?'&pageToken='+encodeURIComponent(tok):''));
    files=files.concat(p.files||[]);tok=p.nextPageToken||'';n++;
@@ -224,15 +305,16 @@ async function load(){
   const pc={};
   const par=f=>(f.parents||[])[0]||'';
   const path=id=>{if(!id||!byId[id])return 'My Drive';if(pc[id])return pc[id];let parts=[],x=id,guard=0;while(x&&byId[x]&&guard++<60){parts.unshift(byId[x].name);x=par(byId[x])}return pc[id]='My Drive > '+parts.join(' > ')};
-  const rows=files.map(f=>{const k=kind(f),l=link(f),sz=f.size&&k!=='Folder'?(Number(f.size)/1048576).toFixed(2):'';return [l?[String(f.name||''),l]:String(f.name||''),k,path(par(f)),sz,fmtDate(f.modifiedTime),share(f),status[f.id]||'']});
+  say('Finding duplicates…');
+  const rows=files.map(f=>{const k=kind(f),l=link(f),sz=f.size&&k!=='Folder'?(Number(f.size)/1048576).toFixed(2):'';return [l?[String(f.name||''),l]:String(f.name||''),k,path(par(f)),sz,fmtDate(f.modifiedTime),share(f)]});
   rows.sort((a,b)=>a[2].localeCompare(b[2])||txt(a[0]).localeCompare(txt(b[0])));
   N['Master index']=N['Master index'].concat(rows);
+  Object.assign(N,compute(files,byId,path,par,!!tok));
   const nf=rows.filter(r=>r[1]==='Folder').length;
-  if(N.sheetNote)N['Dashboard']=[['Drive dashboard'],['Folders',nf.toLocaleString()],['Files',(rows.length-nf).toLocaleString()]];
   N.live=`Live from your Drive just now: ${nf.toLocaleString()} folders and ${(rows.length-nf).toLocaleString()} files.`;
   say('Live from your Drive, read at '+new Date().toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})+'. Tap any name to open it in Drive.');
   if(!LS.get('di-email')){try{const a=await api('https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)');if(a&&a.user&&a.user.emailAddress)LS.set('di-email',a.user.emailAddress)}catch(e){}}
-  LS.set('di-data',JSON.stringify({at:Date.now(),D:N}));
+  if(!LS.set('di-data',JSON.stringify({at:Date.now(),D:N}))){const S=Object.assign({},N,{'Master index':N['Master index'].slice(0,1)});S.savedNote='The saved copy keeps the summary only. Tap Refresh for the full index.';LS.set('di-data',JSON.stringify({at:Date.now(),D:S}))}
   D=N;route();
  }catch(e){
   if(showSaved())return;
