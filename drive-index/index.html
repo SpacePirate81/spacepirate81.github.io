@@ -159,24 +159,27 @@ const HEAD={'Master index':['Name','Type','Folder path','Size (MB)','Last modifi
 const CID=(window.DRIVE_INDEX_CONFIG||{}).clientId||'';
 const SCOPES='https://www.googleapis.com/auth/drive.metadata.readonly https://www.googleapis.com/auth/spreadsheets.readonly';
 let token='',tokenExp=0,tc=null,waiters=[];
+const LS={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch(e){return false}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
+try{const o=JSON.parse(LS.get('di-tok')||'null');if(o&&o.t&&Date.now()<o.e-60000){token=o.t;tokenExp=o.e}}catch(e){}
 function getToken(prompt){
  return new Promise((res,rej)=>{
   if(token&&Date.now()<tokenExp-60000)return res(token);
   waiters.push({res,rej});
   if(waiters.length>1)return;
-  tc.requestAccessToken({prompt:prompt||''});
+  const o={prompt:prompt||''};const h=LS.get('di-email');if(h)o.hint=h;
+  tc.requestAccessToken(o);
  });
 }
 async function api(url){
  let t=await getToken();
  let r=await fetch(url,{headers:{Authorization:'Bearer '+t}});
- if(r.status===401){token='';t=await getToken();r=await fetch(url,{headers:{Authorization:'Bearer '+t}})}
+ if(r.status===401){token='';LS.del('di-tok');t=await getToken();r=await fetch(url,{headers:{Authorization:'Bearer '+t}})}
  if(!r.ok){const e=new Error('Google said '+r.status);e.code=r.status;throw e}
  return r.json();
 }
 function signinScreen(msg){
  main.innerHTML=`<div class="dash"><p>${esc(msg)}</p><button class="more" id="signin" type="button">Sign in with Google</button></div>`;
- document.getElementById('signin').addEventListener('click',()=>{token='';getToken('consent').then(load).catch(()=>{})});
+ document.getElementById('signin').addEventListener('click',()=>{token='';LS.del('di-tok');getToken(LS.get('di-signed')==='1'?'':'consent').then(load).catch(()=>{})});
 }
 let loading=false;
 async function load(){
@@ -214,16 +217,25 @@ async function load(){
   if(D.sheetNote)D['Dashboard']=[['Drive dashboard'],['Folders',nf.toLocaleString()],['Files',(rows.length-nf).toLocaleString()]];
   D.live=`Live from your Drive just now: ${nf.toLocaleString()} folders and ${(rows.length-nf).toLocaleString()} files.`;
   say('Live from your Drive, read at '+new Date().toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})+'. Tap any name to open it in Drive.');
+  if(!LS.get('di-email')){try{const a=await api('https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)');if(a&&a.user&&a.user.emailAddress)LS.set('di-email',a.user.emailAddress)}catch(e){}}
+  LS.set('di-data',JSON.stringify({at:Date.now(),D}));
   route();
  }catch(e){
+  if(showSaved())return;
   D=null;signinScreen('I couldn’t read your Drive'+(e&&e.code?' (Google said '+e.code+')':'')+'. Sign in again to retry.');say('Not connected');
  }finally{loading=false}
+}
+function showSaved(){
+ try{const o=JSON.parse(LS.get('di-data')||'null');if(!o||!o.D||!o.D['Master index'])return false;D=o.D;route();
+  say('Saved copy from '+new Date(o.at).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})+'. Tap Refresh to read your Drive again.');return true}catch(e){return false}
 }
 function start(){
  if(!CID){say('Setup isn’t finished');main.innerHTML='<div class="dash"><p>This app still needs its Google sign-in ID in config.js.</p></div>';return}
  if(!(window.google&&google.accounts&&google.accounts.oauth2)){say('Loading Google sign-in…');setTimeout(start,300);return}
- tc=google.accounts.oauth2.initTokenClient({client_id:CID,scope:SCOPES,callback:r=>{const w=waiters;waiters=[];if(r&&r.access_token){token=r.access_token;tokenExp=Date.now()+(Number(r.expires_in)||3600)*1000;w.forEach(x=>x.res(token))}else{w.forEach(x=>x.rej(new Error('no token')))}},error_callback:e=>{const w=waiters;waiters=[];w.forEach(x=>x.rej(e));signinScreen('Sign in with your Google account to load your Drive index.');say('Not connected')}});
- let was=false;try{was=localStorage.getItem('di-signed')==='1'}catch(e){}
+ tc=google.accounts.oauth2.initTokenClient({client_id:CID,scope:SCOPES,callback:r=>{const w=waiters;waiters=[];if(r&&r.access_token){token=r.access_token;tokenExp=Date.now()+(Number(r.expires_in)||3600)*1000;LS.set('di-tok',JSON.stringify({t:token,e:tokenExp}));w.forEach(x=>x.res(token))}else{w.forEach(x=>x.rej(new Error('no token')))}},error_callback:e=>{const w=waiters;waiters=[];w.forEach(x=>x.rej(e));signinScreen('Sign in with your Google account to load your Drive index.');say('Not connected')}});
+ if(token&&Date.now()<tokenExp-60000){load();return}
+ if(showSaved())return;
+ let was=LS.get('di-signed')==='1';
  say('Not connected');
  signinScreen(was?'Tap to reconnect to your Drive.':'Sign in with your Google account to load your Drive index. Nothing leaves your phone except the request to Google.');
 }
