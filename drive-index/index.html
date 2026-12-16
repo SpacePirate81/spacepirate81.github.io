@@ -212,7 +212,7 @@ async function load(){
     if(tabs.includes(t)){const r=rowsOf(s,0);if(r.length)N[t]=r}
     if(t==='Master index'){const a=rowsOf(s,0),g=rowsOf(s,1);a.forEach((r,i)=>{const id=idOf(Array.isArray(r[0])?r[0][1]:'');const v=g[i]&&g[i][0];if(id&&v)status[id]=txt(v)})}
    }
-  }catch(e){N.sheetNote='The duplicate tabs and Status are empty because the index Sheet couldn’t be read.'}
+  }catch(e){N.sheetNote='The duplicate tabs and Status are empty because the index Sheet couldn’t be read'+(e&&e.code?' (Google said '+e.code+')':'')+'.'}
   let files=[],tok='',n=0;
   const fields='nextPageToken,files(id,name,mimeType,parents,size,modifiedTime,webViewLink,permissionIds)';
   do{
