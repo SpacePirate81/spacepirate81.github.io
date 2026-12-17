@@ -1,7 +1,7 @@
 {
   "fromRevId": "1389993007",
-  "toRevId": "1391806047",
-  "generatedAt": "2026-12-16T08:03:04.937Z",
+  "toRevId": "1392054889",
+  "generatedAt": "2026-12-17T14:24:13.289Z",
   "changes": [
     {
       "sn": "B1080",
@@ -27,9 +27,17 @@
       "sn": "B1093",
       "kind": "changed",
       "fields": {
-        "status": {
-          "from": "Active",
-          "to": "Active, launch assigned"
+        "description": {
+          "from": "18 flights, last Starlink 15-18, Oct 31, OCISLY",
+          "to": "19 flights, last USSF-491, Dec 17, OCISLY"
+        },
+        "flights": {
+          "from": 18,
+          "to": 19
+        },
+        "last": {
+          "from": "2026-10-31",
+          "to": "2026-12-17"
         }
       }
     },
