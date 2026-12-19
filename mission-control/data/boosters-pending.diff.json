@@ -1,15 +1,23 @@
 {
   "fromRevId": "1389993007",
-  "toRevId": "1392297567",
-  "generatedAt": "2026-12-19T01:15:56.689Z",
+  "toRevId": "1392375463",
+  "generatedAt": "2026-12-19T12:15:49.987Z",
   "changes": [
     {
       "sn": "B1080",
       "kind": "changed",
       "fields": {
-        "status": {
-          "from": "Active",
-          "to": "Active, launch assigned"
+        "description": {
+          "from": "29 flights, last O3b mPOWER 11, 12 & 13, Sep 13, ASOG",
+          "to": "30 flights, last LeoSat × 24, Dec 19, ASOG"
+        },
+        "flights": {
+          "from": 29,
+          "to": 30
+        },
+        "last": {
+          "from": "2026-09-13",
+          "to": "2026-12-19"
         }
       }
     },
