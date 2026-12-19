@@ -1,6 +1,6 @@
 {
-  "wikipediaRevId": "1392148987",
-  "wikipediaRevAt": "2026-12-18T00:20:33Z",
+  "wikipediaRevId": "1392297567",
+  "wikipediaRevAt": "2026-12-18T23:18:46Z",
   "acceptedAt": null,
   "license": "CC BY-SA 4.0",
   "sourceUrl": "https://en.wikipedia.org/wiki/List_of_Falcon_9_first-stage_boosters",
@@ -1065,7 +1065,7 @@
       "orderFlown": 89,
       "sn": "B1082",
       "vers": "F9 B5",
-      "status": "Active",
+      "status": "Active, launch assigned",
       "description": "27 flights, last USSF-380, Nov 30, OCISLY",
       "flights": 27,
       "first": "2024-01-03",
