@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0c1016">
+  <meta name="color-scheme" content="dark">
+  <title>Starship Flight 16 Visibility Map · Starbase, TX · Dec 20, 2026, 4:00–5:15 PM ET</title>
+  <meta name="description" content="Weather-adjusted Starship Flight 16 visibility map from Starbase Pad 2 for Dec 20, 2026, 4:00–5:15 PM ET, with clear-sky rings and the east-southeast ascent corridor.">
+  <meta property="og:title" content="Starship Flight 16 Visibility Map · Starbase, TX · Dec 20, 2026, 4:00–5:15 PM ET">
+  <meta property="og:description" content="Weather-adjusted visibility rings, clear-sky reference rings, and the Flight 16 ascent corridor from Starbase Pad 2.">
+  <meta property="og:url" content="https://spacepirate81.github.io/flight16-visibility/">
+  <meta property="og:type" content="website">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+  <style>
+    :root {
+      --bg: #0c1016;
+      --panel: #141b24;
+      --ink: #eef3f8;
+      --muted: #a8b4c2;
+      --line: #2a3646;
+      --amber: #ffb010;
+      --pill: #1c2633;
+      --pill-on: #ffb010;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); color: var(--ink); font: 16px/1.4 system-ui, -apple-system, Segoe UI, sans-serif; }
+    body { display: flex; flex-direction: column; height: 100dvh; }
+    header {
+      flex: none; position: relative; z-index: 6;
+      padding: calc(10px + env(safe-area-inset-top)) 12px 8px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--line);
+    }
+    h1 { margin: 0; font-size: 1.02rem; line-height: 1.3; font-weight: 700; }
+    .sub { margin: 4px 0 0; color: var(--muted); font-size: 0.82rem; }
+    .toggles {
+      flex: none; position: relative; z-index: 6;
+      display: flex; gap: 8px; overflow-x: auto; padding: 8px 12px;
+      min-height: 60px; background: var(--bg); border-bottom: 1px solid var(--line);
+      -webkit-overflow-scrolling: touch;
+    }
+    .toggles button {
+      flex: none; min-height: 44px; padding: 8px 14px; border-radius: 999px;
+      border: 1px solid var(--line); background: var(--pill); color: var(--ink);
+      font: inherit; font-size: 0.92rem;
+    }
+    .toggles button[aria-pressed="true"] {
+      background: var(--pill-on); border-color: var(--pill-on); color: #1a1204; font-weight: 700;
+    }
+    #map { flex: 1 1 auto; min-height: 0; }
+    .legend {
+      flex: none; position: relative; z-index: 6;
+      max-height: 38vh; overflow: auto;
+      background: var(--panel); border-top: 1px solid var(--line);
+      padding: 0 12px calc(10px + env(safe-area-inset-bottom));
+    }
+    .legend summary {
+      min-height: 44px; display: flex; align-items: center; cursor: pointer;
+      font-weight: 650; list-style: none;
+    }
+    .legend summary::-webkit-details-marker { display: none; }
+    .legend p { margin: 0 0 8px; color: var(--muted); font-size: 0.88rem; }
+    .legend ul { margin: 0 0 10px; padding: 0; list-style: none; }
+    .legend li { display: flex; gap: 8px; align-items: flex-start; margin: 6px 0; font-size: 0.88rem; }
+    .swatch { width: 14px; height: 14px; border-radius: 3px; margin-top: 3px; flex: none; border: 2px solid currentColor; }
+    .kml {
+      display: inline-flex; align-items: center; min-height: 44px; padding: 8px 12px;
+      border-radius: 8px; background: #223044; color: var(--ink); text-decoration: none; font-weight: 650;
+    }
+    .leaflet-popup-content { margin: 10px 12px; font-size: 0.92rem; line-height: 1.35; }
+    .leaflet-popup-content strong { display: block; margin-bottom: 4px; }
+    .pin {
+      width: 16px; height: 16px; border-radius: 50%; border: 2px solid #fff;
+      box-shadow: 0 0 0 2px rgba(0,0,0,.35);
+    }
+    .pin.pad { background: #ffb010; }
+    .pin.stage { background: #f4f7fb; }
+    noscript { display: block; padding: 12px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Starship Flight 16 Visibility Map · Starbase, TX · Dec 20, 2026, 4:00–5:15 PM ET</h1>
+    <p class="sub">Pad 2 · 25.99677° N, 97.15799° W · metric first, imperial second</p>
+  </header>
+  <div class="toggles" role="toolbar" aria-label="Map layers">
+    <button type="button" id="toggle-weather" aria-pressed="true">Today's Weather</button>
+    <button type="button" id="toggle-clear" aria-pressed="false">Clear-Sky Rings</button>
+    <button type="button" id="toggle-track" aria-pressed="true">Flight 16 Track</button>
+    <button type="button" id="toggle-labels" aria-pressed="true">City Labels</button>
+  </div>
+  <div id="map" role="application" aria-label="Satellite map of Flight 16 visibility rings"></div>
+  <details class="legend">
+    <summary>Legend · Dec 20: haze/overcast at Starbase; 10–500 km blocked; 500–915 km washed out</summary>
+    <p>Dec 20, 2026: saturated haze and 152–305 m (500–1,000 ft) overcast at Starbase; 10–500 km (6–310 mi) blocked by low stratus; 500–915 km (310–569 mi) washed out by solar glare and high overcast.</p>
+    <ul>
+      <li><span class="swatch" style="color:#ffb010;background:rgba(255,176,16,.4)"></span>0–10 km (0–6 mi) — Brief Liftoff View</li>
+      <li><span class="swatch" style="color:#a86060;background:rgba(144,80,80,.25)"></span>10–500 km (6–310 mi) — Low-Stratus Blocked</li>
+      <li><span class="swatch" style="color:#bbbbbb;background:rgba(153,153,153,.1)"></span>500–915 km (310–569 mi) — Daylight Glare &amp; High-Overcast Washout</li>
+      <li><span class="swatch" style="color:#28A046;background:rgba(40,160,70,.3)"></span>Clear-sky 44 km (28 mi) liftoff</li>
+      <li><span class="swatch" style="color:#F5C828;background:rgba(245,200,40,.3)"></span>Clear-sky 308 km (191 mi) Max-Q</li>
+      <li><span class="swatch" style="color:#DC2828;background:transparent"></span>Clear-sky 915 km (569 mi) daytime staging</li>
+      <li><span class="swatch" style="color:#A884E8;background:transparent"></span>Clear-sky 1,242 km (772 mi) night/twilight</li>
+    </ul>
+    <a class="kml" href="./Starbase-Starship-F16-weather-adjusted.kml" download>Download KML (Google Earth)</a>
+  </details>
+  <noscript>This map needs JavaScript. Download the KML for Google Earth instead.</noscript>
+  <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    (function () {
+      "use strict";
+
+      var PAD = { lat: 25.99677, lon: -97.15799 };
+      var STAGE = { lat: 25.68, lon: -96.06 };
+      var A = 6378137.0;
+      var F = 1 / 298.257223563;
+      var B = A * (1 - F);
+
+      function vincentyDirect(lat1Deg, lon1Deg, azimuthDeg, distanceM) {
+        if (distanceM === 0) return [lat1Deg, lon1Deg];
+        var lat1 = lat1Deg * Math.PI / 180;
+        var lon1 = lon1Deg * Math.PI / 180;
+        var alpha1 = azimuthDeg * Math.PI / 180;
+        var s = distanceM;
+        var sinAlpha1 = Math.sin(alpha1);
+        var cosAlpha1 = Math.cos(alpha1);
+        var tanU1 = (1 - F) * Math.tan(lat1);
+        var cosU1 = 1 / Math.sqrt(1 + tanU1 * tanU1);
+        var sinU1 = tanU1 * cosU1;
+        var sigma1 = Math.atan2(tanU1, cosAlpha1);
+        var sinAlpha = cosU1 * sinAlpha1;
+        var cos2Alpha = 1 - sinAlpha * sinAlpha;
+        var u2 = cos2Alpha * (A * A - B * B) / (B * B);
+        var capA = 1 + u2 / 16384 * (4096 + u2 * (-768 + u2 * (320 - 175 * u2)));
+        var capB = u2 / 1024 * (256 + u2 * (-128 + u2 * (74 - 47 * u2)));
+        var sigma = s / (B * capA);
+        var cos2SigmaM, sinSigma, cosSigma, deltaSigma, i;
+        for (i = 0; i < 100; i++) {
+          cos2SigmaM = Math.cos(2 * sigma1 + sigma);
+          sinSigma = Math.sin(sigma);
+          cosSigma = Math.cos(sigma);
+          deltaSigma = capB * sinSigma * (cos2SigmaM + capB / 4 * (cosSigma * (-1 + 2 * cos2SigmaM * cos2SigmaM) - capB / 6 * cos2SigmaM * (-3 + 4 * sinSigma * sinSigma) * (-3 + 4 * cos2SigmaM * cos2SigmaM)));
+          var sigmaPrev = sigma;
+          sigma = s / (B * capA) + deltaSigma;
+          if (Math.abs(sigma - sigmaPrev) < 1e-12) break;
+        }
+        var tmp = sinU1 * sinSigma - cosU1 * cosSigma * cosAlpha1;
+        var lat2 = Math.atan2(sinU1 * cosSigma + cosU1 * sinSigma * cosAlpha1, (1 - F) * Math.sqrt(sinAlpha * sinAlpha + tmp * tmp));
+        var lam = Math.atan2(sinSigma * sinAlpha1, cosU1 * cosSigma - sinU1 * sinSigma * cosAlpha1);
+        var C = F / 16 * cos2Alpha * (4 + F * (4 - 3 * cos2Alpha));
+        var L = lam - (1 - C) * F * sinAlpha * (sigma + C * sinSigma * (cos2SigmaM + C * cosSigma * (-1 + 2 * cos2SigmaM * cos2SigmaM)));
+        var lon2 = lon1 + L;
+        var lon2Deg = (lon2 * 180 / Math.PI + 540) % 360 - 180;
+        return [lat2 * 180 / Math.PI, lon2Deg];
+      }
+
+      function ringLatLngs(radiusM) {
+        var pts = [];
+        for (var az = 0; az < 360; az++) pts.push(vincentyDirect(PAD.lat, PAD.lon, az, radiusM));
+        pts.push(pts[0]);
+        return pts;
+      }
+
+      function corridorLatLngs() {
+        var pts = [];
+        for (var d = 0; d < 1200000; d += 10000) pts.push(vincentyDirect(PAD.lat, PAD.lon, 106.5, d));
+        pts.push(vincentyDirect(PAD.lat, PAD.lon, 106.5, 1200000));
+        return pts;
+      }
+
+      function popupHtml(title, body) {
+        return "<strong>" + title + "</strong>" + body;
+      }
+
+      var map = L.map("map", { zoomControl: true, attributionControl: true }).setView([PAD.lat, PAD.lon], 6);
+
+      var imagery = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
+        maxZoom: 19,
+        attribution: "Tiles &copy; Esri &mdash; Source: Esri, Vantor, Earthstar Geographics, and the GIS User Community"
+      }).addTo(map);
+
+      map.createPane("labels");
+      map.getPane("labels").style.zIndex = 350;
+      map.getPane("labels").style.pointerEvents = "none";
+      map.createPane("weather");
+      map.getPane("weather").style.zIndex = 410;
+      map.createPane("clear");
+      map.getPane("clear").style.zIndex = 420;
+      map.createPane("track");
+      map.getPane("track").style.zIndex = 430;
+
+      var labels = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}", {
+        maxZoom: 19,
+        pane: "labels",
+        attribution: "Labels &copy; Esri, HERE, Garmin, &copy; OpenStreetMap contributors, and the GIS user community"
+      }).addTo(map);
+
+      var rings = {
+        10: ringLatLngs(10000),
+        44: ringLatLngs(44000),
+        308: ringLatLngs(308000),
+        500: ringLatLngs(500000),
+        915: ringLatLngs(915000),
+        1242: ringLatLngs(1242000)
+      };
+
+      var weatherLayer = L.layerGroup();
+      var clearLayer = L.layerGroup();
+      var trackLayer = L.layerGroup();
+
+      L.polygon([rings[915], rings[500]], {
+        pane: "weather", color: "#bbbbbb", weight: 2, opacity: 0.8, fillColor: "#999999", fillOpacity: 0.102
+      }).bindPopup(popupHtml(
+        "500–915 km (310–569 mi) — Daylight Glare &amp; High-Overcast Washout",
+        "500–915 km (310–569 mi): VFR at surface (Beaumont, SW &amp; SE Louisiana), but ~65 km (40 mi) daytime staging sits at only 2.1°–5.2° elevation (10–19 airmasses) directly under the low SW winter sun (az 222°–236°, el 8.6°–23.4°) plus 6,096–7,620 m (20,000–25,000 ft) high overcast — effectively washed out. (Inference from NOAA/NWS METAR/TAF/AFD obs, Dec 20, 2026 2:00 PM ET.)"
+      )).addTo(weatherLayer);
+
+      L.polygon([rings[500], rings[10]], {
+        pane: "weather", color: "#a86060", weight: 2, opacity: 0.8, fillColor: "#905050", fillOpacity: 0.251
+      }).bindPopup(popupHtml(
+        "10–500 km (6–310 mi) — Low-Stratus Blocked",
+        "10–500 km (6–310 mi): Blocked by 122–610 m (400–2,000 ft) overcast, mist &amp; showers across RGV (Brownsville, Harlingen, McAllen), Corpus Christi, Victoria, Galveston/Houston, and Northern Mexico (Matamoros, Reynosa, Monterrey, Tampico). (Inference from NOAA/NWS METAR/TAF/AFD obs, Dec 20, 2026 2:00 PM ET.)"
+      )).addTo(weatherLayer);
+
+      L.polygon(rings[10], {
+        pane: "weather", color: "#ffb010", weight: 2.4, opacity: 1, fillColor: "#ffb010", fillOpacity: 0.4
+      }).bindPopup(popupHtml(
+        "0–10 km (0–6 mi) — Brief Liftoff View",
+        "0–10 km (0–6 mi): Brief ~5–12 s liftoff view in saturated haze (99–100% RH, T = Td = 17.2 °C) before entering 152–305 m (500–1,000 ft) overcast. Best within 0–8 km (0–5 mi) (Hwy 4 / Isla Blanca Park); Port Isabel at 9.9 km (6.2 mi) is borderline. (Inference from NOAA/NWS METAR/TAF/AFD obs, Dec 20, 2026 2:00 PM ET.)"
+      )).addTo(weatherLayer);
+
+      L.polygon([rings[1242], rings[915]], {
+        pane: "clear", color: "#A884E8", weight: 2.4, opacity: 1, fill: false, fillOpacity: 0
+      }).bindPopup(popupHtml(
+        "1,242 km (772 mi) — Night/Twilight",
+        "1,242 km (772 mi): Clear-sky night/twilight visibility ring, pad-centered."
+      )).addTo(clearLayer);
+
+      L.polygon([rings[915], rings[308]], {
+        pane: "clear", color: "#DC2828", weight: 2.4, opacity: 1, fill: false, fillOpacity: 0
+      }).bindPopup(popupHtml(
+        "915 km (569 mi) — Day staging",
+        "915 km (569 mi): Clear-sky daytime staging visibility ring, pad-centered."
+      )).addTo(clearLayer);
+
+      L.polygon([rings[308], rings[44]], {
+        pane: "clear", color: "#F5C828", weight: 2.2, opacity: 1, fillColor: "#F5C828", fillOpacity: 0.3
+      }).bindPopup(popupHtml(
+        "308 km (191 mi) — Max-Q",
+        "308 km (191 mi): Clear-sky Max-Q visibility ring, pad-centered."
+      )).addTo(clearLayer);
+
+      L.polygon(rings[44], {
+        pane: "clear", color: "#28A046", weight: 2.2, opacity: 1, fillColor: "#28A046", fillOpacity: 0.3
+      }).bindPopup(popupHtml(
+        "44 km (28 mi) — Liftoff",
+        "44 km (28 mi): Clear-sky liftoff visibility ring, pad-centered."
+      )).addTo(clearLayer);
+
+      L.polyline(corridorLatLngs(), { pane: "track", color: "#ffb010", weight: 3, opacity: 0.95 })
+        .bindPopup(popupHtml(
+          "Flight 16 Ascent Corridor",
+          "1,200 km (746 mi) WGS84 geodesic from Starbase Pad 2 along 106.5° azimuth."
+        )).addTo(trackLayer);
+
+      var padIcon = L.divIcon({ className: "", html: '<div class="pin pad" aria-hidden="true"></div>', iconSize: [16, 16], iconAnchor: [8, 8] });
+      var stageIcon = L.divIcon({ className: "", html: '<div class="pin stage" aria-hidden="true"></div>', iconSize: [16, 16], iconAnchor: [8, 8] });
+
+      L.marker([PAD.lat, PAD.lon], { icon: padIcon, title: "Starbase Pad 2 (Launch Site)" })
+        .bindPopup(popupHtml(
+          "Starbase Pad 2 (Launch Site)",
+          "25.99677° N, 97.15799° W. Starship Flight 16, Dec 20, 2026, 4:00–5:15 PM ET."
+        )).addTo(map);
+
+      L.marker([STAGE.lat, STAGE.lon], { icon: stageIcon, title: "Downrange Staging (~65 km / 40 mi alt)" })
+        .bindPopup(popupHtml(
+          "Downrange Staging (~65 km / 40 mi alt)",
+          "Approx. 65 km (40 mi) staging point (~115 km / 71 mi ESE along ~107.4° ground track). Shifts Louisiana elevation angles slightly up to 2.1°–4.3°, still washed out in afternoon solar glare and high overcast. (Inference.)"
+        )).addTo(map);
+
+      weatherLayer.addTo(map);
+      trackLayer.addTo(map);
+
+      function setPressed(btn, on) {
+        btn.setAttribute("aria-pressed", on ? "true" : "false");
+      }
+
+      function fitVisible() {
+        var bounds = L.latLngBounds([[PAD.lat, PAD.lon], [STAGE.lat, STAGE.lon]]);
+        if (map.hasLayer(weatherLayer)) bounds.extend(rings[915]);
+        if (map.hasLayer(clearLayer)) bounds.extend(rings[1242]);
+        if (map.hasLayer(trackLayer)) bounds.extend(corridorLatLngs());
+        map.fitBounds(bounds, { padding: [24, 24], maxZoom: 7 });
+      }
+
+      document.getElementById("toggle-weather").addEventListener("click", function () {
+        var on = !map.hasLayer(weatherLayer);
+        if (on) weatherLayer.addTo(map); else map.removeLayer(weatherLayer);
+        setPressed(this, on);
+        fitVisible();
+      });
+      document.getElementById("toggle-clear").addEventListener("click", function () {
+        var on = !map.hasLayer(clearLayer);
+        if (on) clearLayer.addTo(map); else map.removeLayer(clearLayer);
+        setPressed(this, on);
+        fitVisible();
+      });
+      document.getElementById("toggle-track").addEventListener("click", function () {
+        var on = !map.hasLayer(trackLayer);
+        if (on) trackLayer.addTo(map); else map.removeLayer(trackLayer);
+        setPressed(this, on);
+      });
+      document.getElementById("toggle-labels").addEventListener("click", function () {
+        var on = !map.hasLayer(labels);
+        if (on) labels.addTo(map); else map.removeLayer(labels);
+        setPressed(this, on);
+      });
+
+      fitVisible();
+      window.addEventListener("resize", function () { map.invalidateSize(); });
+    }());
+  </script>
+</body>
+</html>
