@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Starship Reentry Visibility</title>
+<link href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.2/dist/maplibre-gl.css" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.2/dist/maplibre-gl.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --panel:rgba(214,208,200,.88);
+  --border:rgba(117,83,36,.25);
+  --ink:#1F1D1A;
+  --ink2:#4E4841;
+  --accent:#9F341D;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#0b0e14;color:var(--ink);font-family:Barlow,system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow:hidden}
+#map{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 45%,#141a26 0%,#0b0e14 70%)}
+
+/* one floating warm-gray bar */
+#bar{position:absolute;top:14px;left:50%;transform:translateX(-50%);z-index:5;display:flex;align-items:center;gap:12px;
+  padding:7px 8px 7px 16px;border-radius:14px;background:var(--panel);border:1px solid var(--border);
+  backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 6px 22px rgba(40,30,18,.28);white-space:nowrap;max-width:calc(100vw - 16px)}
+#bar .title{font-family:BarlowC,Barlow;font-weight:600;font-size:19px;letter-spacing:.02em;color:var(--ink);padding-right:4px}
+.seg{display:flex;background:rgba(117,83,36,.12);border:1px solid var(--border);border-radius:10px;padding:3px;gap:2px}
+.seg button{border:0;background:transparent;color:var(--ink2);font:600 13.5px Barlow;padding:6px 12px;border-radius:7px;cursor:pointer;letter-spacing:.02em}
+.seg button.on{background:var(--accent);color:#FBF6EE;box-shadow:0 1px 3px rgba(60,20,10,.35)}
+.dl{display:inline-flex;align-items:center;gap:6px;padding:7px 13px;border-radius:9px;border:1px solid rgba(50,90,134,.45);background:rgba(50,90,134,.12);color:#243F60;text-decoration:none;font-weight:600;font-size:13.5px}
+
+/* map labels (light text with dark halo, over satellite imagery) */
+.ml{font-family:Barlow,sans-serif;color:#f6f2ea;font-weight:600;font-size:12.5px;letter-spacing:.02em;text-shadow:0 1px 2px #000,0 0 6px rgba(0,0,0,.9),0 0 12px rgba(0,0,0,.7);pointer-events:none;white-space:nowrap;line-height:1.15}
+.ml.st{font-family:BarlowC,Barlow;font-size:15px;letter-spacing:.05em}
+.ml.geo{font-weight:500;font-size:11.5px;letter-spacing:.14em;text-transform:uppercase;color:#d9d3c8}
+.padmk{pointer-events:none}
+.maplibregl-ctrl-attrib{background:rgba(214,208,200,.75)!important;color:var(--ink2)!important;font-size:10px}
+.maplibregl-ctrl-attrib a{color:var(--ink)!important}
+
+@media (max-width:760px){
+  #bar{top:8px;flex-wrap:wrap;justify-content:center;gap:6px 8px;padding:7px 8px 8px;border-radius:12px;width:calc(100vw - 16px)}
+  #bar .title{flex:1 0 100%;text-align:center;font-size:18px;padding:0}
+  .seg button{font-size:13px;padding:5px 10px}
+  .dl{font-size:12.5px;padding:6px 10px}
+  .ml.st{font-size:13px}
+}
+</style>
+</head>
+<body>
+<div id="map"></div>
+
+<div id="bar">
+  <div class="seg" id="lightseg" role="tablist" aria-label="Lighting">
+    <button data-mode="night" class="on">Night</button>
+    <button data-mode="twilight">Twilight</button>
+    <button data-mode="daylight">Daylight</button>
+  </div>
+  <a class="dl" href="./Starbase-Starship-Reentry-Visibility.kml" download>&#8681; Download KML</a>
+</div>
+
+<script>
+const params = new URLSearchParams(location.search);
+const MODES = {
+  night:    {tiers:['night5','night10'],       onset:'S03', onsetTxt:'90 km glow onset'},
+  twilight: {tiers:['twilight5','twilight10'], onset:'S04', onsetTxt:'80 km glow onset'},
+  daylight: {tiers:['daylight15'],             onset:'S05', onsetTxt:'72 km glow onset'}
+};
+const PAL = {
+  night:    {outer:'#F5C828', inner:'#28A046'},
+  twilight: {outer:'#F5C828', inner:'#28A046'},
+  daylight: {outer:'#DC2828', inner:'#DC2828'}
+};
+let mode = ['night','twilight','daylight'].includes(params.get('mode')) ? params.get('mode') : 'night';
+
+const map = new maplibregl.Map({
+  container: 'map',
+  style: {
+    version: 8,
+    projection: {type: 'globe'},
+    sky: {
+      'sky-color': '#0b0e14',
+      'horizon-color': '#3d6d9e',
+      'fog-color': '#0a1626',
+      'sky-horizon-blend': 0.6,
+      'horizon-fog-blend': 0.6,
+      'fog-ground-blend': 0.88,
+      'atmosphere-blend': ['interpolate', ['linear'], ['zoom'], 0, 0.85, 4, 0.6, 7, 0]
+    },
+    sources: {
+      esri: {type: 'raster', tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'], tileSize: 256, maxzoom: 17,
+             attribution: 'Imagery &copy; Esri, Maxar, Earthstar Geographics &middot; Clouds: NOAA/NESDIS GOES GeoColor'},
+      goes: {type: 'image', url: 'satellite/goes_geocolor_overlay_web.webp', coordinates: [[-180, 60], [-60, 60], [-60, -15], [-180, -15]]}
+    },
+    layers: [
+      {id: 'bg', type: 'background', paint: {'background-color': '#0b0e14'}},
+      {id: 'esri', type: 'raster', source: 'esri', paint: {'raster-saturation': -0.08, 'raster-contrast': 0.04}},
+      {id: 'goes', type: 'raster', source: 'goes', paint: {'raster-opacity': 0.9, 'raster-fade-duration': 0, 'raster-resampling': 'linear'}}
+    ]
+  },
+  center: [-124, 20], zoom: 2.2, attributionControl: {compact: true}, fadeDuration: 0
+});
+window.map = map;
+
+map.on('style.load', async () => {
+  map.setProjection({type: 'globe'});
+  const gj = await (await fetch('reentry-corridor.geojson')).json();
+  window.GJ = gj;
+  const F = gj.features;
+  const byTier = {};
+  F.forEach(f => { if (f.properties.tier) byTier[f.properties.tier] = f; });
+  const cl = {};
+  F.forEach(f => { if (f.properties.kind === 'centerline') cl[f.properties.phase] = f; });
+
+  // outer 5° bands = 5° polygon minus 10° polygon (precomputed from the same verified coordinates),
+  // so the yellow outer band and green inner band never overlap or mix colors
+  const bands = await (await fetch('outer-bands.geojson')).json();
+  const bandByTier = {};
+  bands.features.forEach(f => { bandByTier[f.properties.tier.replace('_band','')] = f; });
+  const addSwath = (tid, color, fillOp, lineOp, fillTid) => {
+    map.addSource('src-' + tid, {type: 'geojson', data: byTier[tid]});
+    if (fillTid) map.addSource('src-' + tid + '-fill', {type: 'geojson', data: bandByTier[fillTid]});
+    map.addLayer({id: 'fill-' + tid, type: 'fill', source: 'src-' + tid + (fillTid ? '-fill' : ''), paint: {'fill-color': color, 'fill-opacity': fillOp}});
+    map.addLayer({id: 'line-' + tid, type: 'line', source: 'src-' + tid, paint: {'line-color': color, 'line-width': 1.6, 'line-opacity': lineOp}});
+  };
+  addSwath('night5', PAL.night.outer, 0.34, 0.95, 'night5');
+  addSwath('night10', PAL.night.inner, 0.42, 0.95);
+  addSwath('twilight5', PAL.twilight.outer, 0.34, 0.95, 'twilight5');
+  addSwath('twilight10', PAL.twilight.inner, 0.42, 0.95);
+  addSwath('daylight15', PAL.daylight.outer, 0.36, 0.95);
+  addSwath('terminal5', '#F5C828', 0.34, 0.95, 'terminal5');
+  addSwath('terminal10', '#28A046', 0.42, 0.95);
+  addSwath('terminal15', '#DC2828', 0.36, 0.95);
+
+  // full centerline S01 (EI) to S13 (Starbase Pad 2)
+  map.addSource('cl-pre', {type:'geojson', data: cl.preglow});
+  map.addSource('cl-plasma', {type:'geojson', data: cl.plasma});
+  map.addSource('cl-dark', {type:'geojson', data: cl.dark});
+  map.addSource('cl-term', {type:'geojson', data: cl.terminal});
+  map.addLayer({id:'cl-pre', type:'line', source:'cl-pre', paint:{'line-color':'#d5dde7', 'line-width':1.8, 'line-dasharray':[2,2.2], 'line-opacity':0.85}});
+  map.addLayer({id:'cl-dark', type:'line', source:'cl-dark', paint:{'line-color':'#c7d0db', 'line-width':1.8, 'line-dasharray':[2,2.2], 'line-opacity':0.85}});
+  map.addLayer({id:'cl-glow', type:'line', source:'cl-plasma', paint:{'line-color':'#ffb454', 'line-width':9, 'line-blur':7, 'line-opacity':0.55}});
+  map.addLayer({id:'cl-plasma', type:'line', source:'cl-plasma', paint:{'line-color':'#fff1d6', 'line-width':2.6, 'line-opacity':1}});
+  map.addLayer({id:'cl-term', type:'line', source:'cl-term', paint:{'line-color':'#fff1d6', 'line-width':2.2}});
+
+  addLabels(F);
+  applyMode();
+  frame();
+  window.__ready = true;
+});
+
+function setVis(id, on){ if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none'); }
+
+function applyMode(){
+  const m = MODES[mode];
+  ['night5','night10','twilight5','twilight10','daylight15'].forEach(t => { const on = m.tiers.includes(t); setVis('fill-'+t, on); setVis('line-'+t, on); });
+  const term = mode === 'daylight' ? ['terminal15'] : ['terminal5','terminal10'];
+  ['terminal5','terminal10','terminal15'].forEach(t => { const on = term.includes(t); setVis('fill-'+t, on); setVis('line-'+t, on); });
+  setVis('goes', true);
+  document.querySelectorAll('#lightseg button').forEach(b => b.classList.toggle('on', b.dataset.mode === mode));
+}
+
+// ---------- Pad 2 crosshair only (no text labels on the globe) ----------
+function addLabels(F){
+  const st = {};
+  F.forEach(f => { if (f.properties.kind === 'station') st[f.properties.id] = f.geometry.coordinates; });
+  window.ST = st;
+  const pad = document.createElement('div');
+  pad.className = 'padmk';
+  pad.innerHTML = '<svg width="22" height="22" viewBox="0 0 22 22"><circle cx="11" cy="11" r="6.5" fill="none" stroke="#fff" stroke-width="1.4"/><path d="M11 1.5v5M11 15.5v5M1.5 11h5M15.5 11h5" stroke="#fff" stroke-width="1.4"/><circle cx="11" cy="11" r="1.6" fill="#f2b24c"/></svg>';
+  new maplibregl.Marker({element: pad}).setLngLat(st.S13).addTo(map);
+}
+
+// ---------- framing ----------
+function frame(){
+  const mobile = window.innerWidth <= 760;
+  const barH = document.getElementById('bar').offsetHeight;
+  const pad = mobile ? {top: barH + 40, bottom: 40, left: 30, right: 22} : {top: barH + 50, bottom: 50, left: 70, right: 70};
+  const b = new maplibregl.LngLatBounds();
+  window.GJ.features.find(x => x.properties.tier === 'night5').geometry.coordinates[0].forEach(c => b.extend(c));
+  window.GJ.features.find(x => x.properties.kind === 'centerline_full').geometry.coordinates.forEach(c => b.extend(c));
+  map.fitBounds(b, {padding: pad, duration: 0});
+  if (!mobile) { map.setZoom(Math.min(map.getZoom(), 2.2)); map.setCenter([-124, 20]); }
+}
+
+document.querySelectorAll('#lightseg button').forEach(b => b.addEventListener('click', () => { mode = b.dataset.mode; applyMode(); }));
+window.addEventListener('resize', () => { if (window.__ready) frame(); });
+</script>
+</body>
+</html>
